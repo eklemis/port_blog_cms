@@ -6,6 +6,7 @@
 		CollectionCard,
 		ExperienceList,
 		HighlightedProjectsCard,
+		WrittenIn,
 		patchCv,
 		replaceExperiences
 	} from '$lib/features/edit-cv';
@@ -34,14 +35,12 @@
 	 * count and "+ Add", so the open state is borrowed from the experience list
 	 * on the same screen rather than invented.
 	 *
-	 * **"Written in English" is not built.** The frame draws a content-language
-	 * pill beside the title — §06's second language setting, the one that belongs
-	 * to the document rather than the reader. `PatchCVRequest` has no `language`
-	 * field and neither does `CvResponse`; only a cover letter carries one. Filed
-	 * rather than faked: a control that cannot save is a promise the page breaks.
+	 * **"Written in" is the document's language, not the reader's** — §02. It is
+	 * sent only when it was changed: absent leaves the CV's own language alone.
 	 */
 	type Cv = {
 		id: string;
+		language: string;
 		role: string;
 		display_name: string;
 		experiences: Experience[];
@@ -68,6 +67,7 @@
 
 	// Seeds, not bindings: the document is the person's from the moment it opens.
 	let role = $state(untrack(() => cv?.role ?? ''));
+	let language = $state(untrack(() => cv?.language ?? 'en'));
 	let displayName = $state(untrack(() => cv?.display_name ?? ''));
 	let experiences = $state<Experience[]>(untrack(() => cv?.experiences ?? []));
 	let skills = $state<CoreSkill[]>(untrack(() => cv?.core_skills ?? []));
@@ -89,6 +89,7 @@
 		const result = await patchCv(
 			cv.id,
 			{
+				...(language === cv.language ? {} : { language }),
 				role: role.trim(),
 				display_name: displayName.trim(),
 				experiences: replaceExperiences(experiences),
@@ -126,12 +127,18 @@
 	<div class="flex flex-col gap-4">
 		<div class="flex flex-wrap items-start justify-between gap-3">
 			<div class="flex flex-col gap-0.5">
-				<h1 class="font-display text-[19px] font-bold text-arch-headline">
+				<!-- WCAG 3.1.2: the role is the document's words; "Untitled résumé"
+				     is ours, and stays in the interface's language. -->
+				<h1
+					lang={role.trim() ? language : undefined}
+					class="font-display text-[19px] font-bold text-arch-headline"
+				>
 					{role.trim() || 'Untitled résumé'}
 				</h1>
 				<p class="text-[11.5px] text-arch-muted">Résumé</p>
 			</div>
 			<div class="flex items-center gap-2">
+				<WrittenIn {language} onchoose={(next) => (language = next)} />
 				<Button label="Save" loading={saving} onclick={save} />
 			</div>
 		</div>

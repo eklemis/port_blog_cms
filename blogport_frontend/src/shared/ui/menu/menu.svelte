@@ -16,7 +16,8 @@
 	let {
 		label,
 		items,
-		trigger: triggerContent
+		trigger: triggerContent,
+		startOnPhone = false
 	}: {
 		/** Names the row it belongs to: "More for Building a CMS". */
 		label: string;
@@ -32,6 +33,12 @@
 		 * target with no keyboard equivalent.
 		 */
 		items: Snippet<[() => void]>;
+		/**
+		 * Below `md`, open from the trigger's left edge instead of its right.
+		 * For a trigger that wraps to the start of a line on a phone, where a
+		 * menu hung from its right edge runs off the screen.
+		 */
+		startOnPhone?: boolean;
 	} = $props();
 
 	let open = $state(false);
@@ -82,7 +89,8 @@
 			role="menu"
 			tabindex="-1"
 			class="absolute right-0 z-20 mt-1 flex min-w-[168px] flex-col rounded-xl border
-			       border-arch-line bg-arch-surface py-1.5 shadow-lg"
+			       border-arch-line bg-arch-surface py-1.5 shadow-lg
+			       {startOnPhone ? 'max-md:right-auto max-md:left-0' : ''}"
 		>
 			{@render items(() => close({ toTrigger: true }))}
 		</div>
