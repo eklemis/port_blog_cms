@@ -21,20 +21,23 @@ export type ContactDetail = components['schemas']['ContactDetailDto'];
 export type HighlightedProject = components['schemas']['HighlightedProjectDto'];
 
 /**
- * Which kinds of contact row exist: `phone_number` and `web_page`.
+ * Which kinds of contact row exist, in the order they are offered.
  *
- * **There is no email.** `ContactDetailDto.content` gives
- * `john@example.com` as its own example, and the designer's ruling on the
- * public profile was that an address belongs "on a résumé the author chose to
- * publish, where `contact_info` is part of a document they nominated" — so an
- * email on a CV is the intended case and the enum cannot express it. Raised;
- * until it changes, the two that exist are the two offered.
+ * Email first: the designer's ruling on the public profile was that an address
+ * belongs "on a résumé the author chose to publish", so it is the row most
+ * people come here to add.
  */
-export const CONTACT_TYPES = ['phone_number', 'web_page'] as const;
+export const CONTACT_TYPES = ['email', 'phone_number', 'web_page'] as const;
+
+const CONTACT_LABELS: Record<ContactDetail['contact_type'], string> = {
+	email: 'Email',
+	phone_number: 'Phone',
+	web_page: 'Web page'
+};
 
 /** What a contact row is called on screen. */
 export function contactTypeLabel(type: ContactDetail['contact_type']): string {
-	return type === 'phone_number' ? 'Phone' : 'Web page';
+	return CONTACT_LABELS[type];
 }
 
 /** What it was, then where. A row nobody has filled in is still findable. */

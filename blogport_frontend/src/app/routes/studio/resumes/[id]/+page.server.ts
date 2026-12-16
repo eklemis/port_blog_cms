@@ -18,6 +18,7 @@ import type {
 
 type Cv = {
 	id: string;
+	language: string;
 	role: string;
 	display_name: string;
 	experiences: Experience[];
