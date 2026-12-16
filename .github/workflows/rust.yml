@@ -25,7 +25,9 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Pinned to match frontend.yml, so a new default image arrives as a change
+    # somebody makes rather than as a failure on an unrelated PR.
+    runs-on: ubuntu-24.04
     env:
       # The suite is not parallel-safe: tests share a process environment and
       # several call dotenvy mid-run. See backend_actix/readme.md.
