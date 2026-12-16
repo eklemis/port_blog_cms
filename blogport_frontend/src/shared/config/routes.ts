@@ -18,6 +18,12 @@ export const HOLD_ROUTE = '/verify';
 export const SIGN_IN_ROUTE = '/auth/login';
 
 /**
+ * Where a closed account lands — J10's last step, and where J2 sends
+ * `USER_DELETED`. Outside the console, because nothing inside it answers.
+ */
+export const ACCOUNT_CLOSED_ROUTE = '/account/closed';
+
+/**
  * The console's surfaces, in the order the sidebar lists them.
  *
  * Seven. It shipped with six: "Applications" was in every Overview frame and

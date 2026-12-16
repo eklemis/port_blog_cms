@@ -78,7 +78,8 @@ const BUILT: readonly string[] = [
 	CONSOLE_ROUTES.resumes,
 	CONSOLE_ROUTES.applications,
 	CONSOLE_ROUTES.media,
-	CONSOLE_ROUTES.topics
+	CONSOLE_ROUTES.topics,
+	CONSOLE_ROUTES.account
 ];
 
 const built = (item: NavItem) => BUILT.includes(item.href);

@@ -10,6 +10,7 @@ const UNSTYLED_GEOMETRY = { rules: { 'target-size': { enabled: false } } };
 
 const CV = {
 	id: 'cv-1',
+	language: 'en',
 	role: 'Senior Backend Engineer',
 	display_name: 'Jane Doe',
 	experiences: [
@@ -141,12 +142,66 @@ test('a failed save keeps every edit', async () => {
 	await expect.element(screen.getByRole('textbox', { name: 'Role' })).toHaveValue('Staff Engineer');
 });
 
-test('does not offer a language control it cannot save', async () => {
-	// The frame draws "Written in English" beside the title. No CV carries a
-	// `language` field — only a cover letter does. Filed with the backend.
-	const screen = render(CvBuilderPage, props());
+test('a changed language is saved with the document', async () => {
+	const fetchFn = vi.fn(async () => json({ data: { id: 'cv-1' } }));
+	const screen = render(CvBuilderPage, props({ fetchFn }));
 
-	expect(screen.container.innerHTML).not.toMatch(/written in/i);
+	await screen.getByRole('button', { name: 'Written in English' }).click();
+	await screen.getByRole('menuitem', { name: 'Bahasa Indonesia' }).click();
+	expect(fetchFn).not.toHaveBeenCalled();
+
+	await screen.getByRole('button', { name: 'Save' }).click();
+
+	await vi.waitFor(() => expect(fetchFn).toHaveBeenCalledOnce());
+	expect(JSON.parse(String(sent(fetchFn)[0][1].body)).language).toBe('id');
+});
+
+test('an untouched language is not sent', async () => {
+	// Absent keeps the CV's own language, so a save cannot relabel a document.
+	const fetchFn = vi.fn(async () => json({ data: { id: 'cv-1' } }));
+	const screen = render(CvBuilderPage, props({ fetchFn }));
+
+	await screen.getByRole('button', { name: 'Save' }).click();
+
+	await vi.waitFor(() => expect(fetchFn).toHaveBeenCalledOnce());
+	expect(JSON.parse(String(sent(fetchFn)[0][1].body))).not.toHaveProperty('language');
+});
+
+test('the title is announced in the language it is written in', async () => {
+	// Accessibility Spec §12, WCAG 3.1.2.
+	const screen = render(CvBuilderPage, props({ cv: { ...CV, language: 'id' } }));
+
+	await expect.element(screen.getByRole('heading', { level: 1 })).toHaveAttribute('lang', 'id');
+});
+
+test('our own words for an unnamed résumé stay in the interface’s language', async () => {
+	const screen = render(CvBuilderPage, props({ cv: { ...CV, role: '', language: 'id' } }));
+
+	await expect.element(screen.getByRole('heading', { level: 1 })).not.toHaveAttribute('lang');
+});
+
+test('an email address can be a contact detail', async () => {
+	const screen = render(
+		CvBuilderPage,
+		props({
+			cv: {
+				...CV,
+				contact_info: [{ contact_type: 'email' as const, title: '', content: 'jane@example.test' }]
+			}
+		})
+	);
+
+	// Summarised by its kind when nobody has titled it.
+	const row = screen.getByRole('button', { name: 'Edit Email' });
+	await row.click();
+
+	const kind = screen.getByRole('combobox', { name: 'Kind' });
+	await expect.element(kind).toHaveValue('email');
+	expect([...(kind.element() as HTMLSelectElement).options].map((o) => o.text)).toEqual([
+		'Email',
+		'Phone',
+		'Web page'
+	]);
 });
 
 test('a résumé that is not yours is refused in plain words', async () => {

@@ -8,6 +8,7 @@ export { Field } from './field';
 export { InlineAlert } from './inline-alert';
 export { Menu } from './menu';
 export { SaveIndicator } from './save-indicator';
+export { Segmented } from './segmented';
 export { SkeletonRows } from './skeleton';
 export { StatusPill } from './status-pill';
 export { Toast } from './toast';
