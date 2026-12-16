@@ -32,7 +32,10 @@ defaults:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest became 26.04, which Playwright 1.58 cannot install
+    # Chromium on, so every run failed before a check had started. Move this
+    # when Playwright is upgraded to a version that supports the newer image.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
