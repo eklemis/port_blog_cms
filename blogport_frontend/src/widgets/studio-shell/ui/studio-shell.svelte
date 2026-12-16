@@ -4,7 +4,16 @@
 	import { Button } from '$lib/shared/ui';
 	import { resolve } from '$app/paths';
 	import { PRODUCT_NAME } from '$lib/shared/config/product';
-	import { BELOW, MORE, NAV, TAB_BAR, currentLabel, isCurrent, mobileChrome } from '../model/nav';
+	import {
+		BELOW,
+		MORE,
+		NAV,
+		TAB_BAR,
+		currentLabel,
+		isBehindMore,
+		isCurrent,
+		mobileChrome
+	} from '../model/nav';
 
 	/**
 	 * The console's frame: the same navigation at three widths.
@@ -24,6 +33,7 @@
 	}: { path: string; children: Snippet } = $props();
 
 	const chrome = $derived(mobileChrome(path));
+	const behindMore = $derived(isBehindMore(path));
 
 	// In the script rather than the markup: `{@const}` is only legal as the
 	// immediate child of a block, and this one sits inside an element.
@@ -34,6 +44,10 @@
 	 * §06 requirements that hand-rolled sheets routinely get wrong.
 	 */
 	let sheet = $state<HTMLDialogElement>();
+
+	function openMore() {
+		sheet?.showModal();
+	}
 
 	/** Closed on navigation too — a client-side route change leaves it standing. */
 	function closeMore() {
@@ -71,6 +85,16 @@
 					>
 						<ChevronLeft size={19} aria-hidden="true" />
 					</a>
+				{:else if chrome.backToMore}
+					<!-- Same shape, but a button: the sheet it opens has no address. -->
+					<button
+						type="button"
+						aria-label="Back to More"
+						onclick={openMore}
+						class="-ml-2 flex size-8 items-center justify-center text-arch-headline"
+					>
+						<ChevronLeft size={19} aria-hidden="true" />
+					</button>
 				{/if}
 				<!-- Not a heading: each screen keeps its own h1, visually hidden on a
 			     phone, so there is exactly one at every width. -->
@@ -179,9 +203,10 @@
 		-->
 			<button
 				type="button"
-				onclick={() => sheet?.showModal()}
+				onclick={openMore}
+				aria-current={behindMore ? 'true' : undefined}
 				class="flex flex-1 flex-col items-center justify-center gap-1.5 rounded-lg text-[10px]
-			       text-arch-muted"
+			       {behindMore ? 'font-semibold text-arch-accent-ink' : 'text-arch-muted'}"
 			>
 				<Ellipsis size={21} aria-hidden="true" />
 				More

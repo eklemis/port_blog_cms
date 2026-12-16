@@ -6,14 +6,16 @@ import ResumesPage from './resumes-page.svelte';
 /**
  * `/studio/resumes` — Screen / Résumés 241:5528.
  *
- * Three columns: Résumé, Summary, Sections. No Updated column, which is the
- * one thing about this screen worth knowing: `CvResponse` carries no
- * `updated_at` while `CVSort` offers `updated_newest`, so the list can be
- * sorted by a date it cannot show.
+ * Four columns: Résumé, Summary, Sections, Updated. Tablet drops Summary and
+ * the phone moves the date onto the counts line; both are the stylesheet's
+ * doing, and these specs render without it.
  */
 
 /** These specs render without the stylesheet, so hit areas are not real. */
 const UNSTYLED_GEOMETRY = { rules: { 'target-size': { enabled: false } } };
+
+const DAY = 86_400_000;
+const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString();
 
 const ROWS = [
 	{
@@ -21,14 +23,16 @@ const ROWS = [
 		role: 'Senior Backend',
 		bio: 'Backend engineer, mostly Rust. Ten years on payments and logistics.',
 		experiences: [{}, {}, {}, {}, {}, {}],
-		highlighted_projects: [{}, {}, {}]
+		highlighted_projects: [{}, {}, {}],
+		updated_at: ago(2)
 	},
 	{
 		id: 'cv-2',
 		role: 'Platform Engineer',
 		bio: 'Infrastructure and developer tooling, with a bias toward boring.',
 		experiences: [{}, {}, {}, {}, {}, {}],
-		highlighted_projects: [{}, {}]
+		highlighted_projects: [{}, {}],
+		updated_at: ago(21)
 	}
 ];
 
@@ -60,6 +64,29 @@ test('names each résumé by its role, and says what is on it', async () => {
 		)
 		.toBeInTheDocument();
 	await expect.element(screen.getByText('6 roles · 3 projects')).toBeInTheDocument();
+});
+
+test('shows the date it is sorted by, and calls it Updated', async () => {
+	// Never "Edited": the value moves on every write, archiving and restoring
+	// included, so it says nothing about authorship.
+	const screen = render(ResumesPage, props());
+
+	await expect.element(screen.getByRole('columnheader', { name: 'Updated' })).toBeInTheDocument();
+	await expect
+		.element(screen.getByRole('cell', { name: '2 days ago', exact: true }))
+		.toBeInTheDocument();
+	await expect
+		.element(screen.getByRole('cell', { name: '3 weeks ago', exact: true }))
+		.toBeInTheDocument();
+});
+
+test('a card’s counts line carries the date, spaced like the rest of it', async () => {
+	// Mobile / Résumés 243:5720: "6 roles · 3 projects · 2 days ago".
+	const screen = render(ResumesPage, props());
+
+	await expect
+		.element(screen.getByText('6 roles · 3 projects · 2 days ago', { exact: true }))
+		.toBeInTheDocument();
 });
 
 test('a row opens its builder', async () => {
@@ -168,7 +195,7 @@ test('no résumés yet says what one is for, not that the list is empty', async 
 	await expect
 		.element(
 			screen.getByText(
-				'One document per audience. This one starts empty and is named as you write it.'
+				'A résumé here is one version of you, written for one audience. Most people end up with several.'
 			)
 		)
 		.toBeInTheDocument();

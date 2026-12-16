@@ -125,6 +125,16 @@ test('an author with no projects is told how to start one', async () => {
 
 	await expect.element(screen.getByText('No projects yet.')).toBeInTheDocument();
 
+	// The second sentence is the fact that changes the decision, said where
+	// someone decides whether to press the button at all.
+	await expect
+		.element(
+			screen.getByText(
+				'A project is a piece of work with an address, a stack and somewhere to see it. Adding one puts it on your public page straight away.'
+			)
+		)
+		.toBeInTheDocument();
+
 	// §04: "Why it's empty + the one action that fixes it." The header keeps its
 	// own copy of that action, so the state is offering a second, nearer one.
 	expect(screen.getByRole('link', { name: 'Add project' }).elements().length).toBeGreaterThan(1);

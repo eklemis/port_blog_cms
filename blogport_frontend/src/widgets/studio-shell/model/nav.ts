@@ -157,6 +157,14 @@ export function isCurrent(href: string, path: string): boolean {
 }
 
 /**
+ * Whether the bar's fifth slot is the current one. Every phone frame for a
+ * screen behind More lights it, so the bar always says where you are.
+ */
+export function isBehindMore(path: string): boolean {
+	return MORE.some((item) => isCurrent(item.href, path));
+}
+
+/**
  * What the mobile header shows on a given screen.
  *
  * There is no sidebar below 768px, so the header carries what it would have:
@@ -171,6 +179,8 @@ export function isCurrent(href: string, path: string): boolean {
 export type MobileChrome = {
 	title: string;
 	back: string | null;
+	/** The way back reopens the More sheet, which is not a route to link to. */
+	backToMore?: boolean;
 	action: { label: string; href: string } | null;
 	tabs: boolean;
 	/** The screen draws its own header, and the shell draws none. */
@@ -195,6 +205,11 @@ export function mobileChrome(path: string): MobileChrome {
 	}
 	if (here === `${posts}/archive`) {
 		return { title: 'Archive', back: posts, action: null, tabs: true };
+	}
+	if (here === CONSOLE_ROUTES.account) {
+		// Mobile / Account 90:2299 draws the chevron; the other screens behind
+		// More do not.
+		return { title: 'Account', back: null, backToMore: true, action: null, tabs: true };
 	}
 	if (here.startsWith(`${posts}/`)) {
 		// Mobile / Post editor 73:236: the editor's own bar carries back, the

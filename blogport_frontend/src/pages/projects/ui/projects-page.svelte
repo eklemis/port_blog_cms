@@ -227,7 +227,7 @@
 	{:else}
 		<EmptyState
 			title="No projects yet."
-			message="A project is a piece of work with an address, a stack and somewhere to see it."
+			message="A project is a piece of work with an address, a stack and somewhere to see it. Adding one puts it on your public page straight away."
 		>
 			{#snippet action()}
 				<Button label="Add project" href={NEW}>

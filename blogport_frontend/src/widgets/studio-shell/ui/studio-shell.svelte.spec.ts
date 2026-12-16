@@ -163,6 +163,32 @@ test('Escape closes it and gives focus back to what opened it', async () => {
 	expect(document.activeElement).toBe(more.element());
 });
 
+test('Account’s way back reopens More, and Escape returns to it', async () => {
+	// A screen reached from a sheet needs a way back that is not the tab bar.
+	const screen = render(StudioShell, props('/studio/account'));
+	const back = screen.getByRole('banner').getByRole('button', { name: 'Back to More' });
+
+	await back.click();
+	await expect.element(screen.getByRole('dialog', { name: 'More' })).toBeInTheDocument();
+
+	await userEvent.keyboard('{Escape}');
+	expect(screen.getByRole('dialog').elements()).toHaveLength(0);
+	expect(document.activeElement).toBe(back.element());
+});
+
+test('the bar says which slot you are in when the screen is behind More', async () => {
+	const behind = render(StudioShell, props('/studio/topics'));
+	await expect
+		.element(behind.getByRole('button', { name: 'More' }))
+		.toHaveAttribute('aria-current', 'true');
+	behind.unmount();
+
+	const onBar = render(StudioShell, props('/studio/posts'));
+	await expect
+		.element(onBar.getByRole('button', { name: 'More' }))
+		.not.toHaveAttribute('aria-current');
+});
+
 test('the sheet has no accessibility violations either', async () => {
 	const screen = render(StudioShell, props());
 

@@ -11,6 +11,7 @@ import {
 	NAV,
 	TAB_BAR,
 	currentLabel,
+	isBehindMore,
 	isCurrent,
 	mobileChrome
 } from './nav';
@@ -285,4 +286,27 @@ test('anywhere else is named from the nav, with nothing added', () => {
 		action: null,
 		tabs: true
 	});
+});
+
+test('Account goes back to the sheet it was opened from', () => {
+	// Mobile / Account 90:2299 draws the chevron. More is where it goes back to,
+	// and More is a sheet rather than a route, so there is no href to give.
+	expect(mobileChrome('/studio/account')).toEqual({
+		title: 'Account',
+		back: null,
+		backToMore: true,
+		action: null,
+		tabs: true
+	});
+});
+
+test('More is current on everything it holds, and on nothing else', () => {
+	// Overview 90:2188, Résumés 243:5720, Topics 98:2963 and Account 90:2299 all
+	// light the fifth slot.
+	for (const path of ['/studio', '/studio/resumes', '/studio/topics', '/studio/account']) {
+		expect(isBehindMore(path), path).toBe(true);
+	}
+	expect(isBehindMore('/studio/resumes/cv-1')).toBe(true);
+	expect(isBehindMore('/studio/posts')).toBe(false);
+	expect(isBehindMore('/studio/media')).toBe(false);
 });

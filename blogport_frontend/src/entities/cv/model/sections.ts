@@ -4,11 +4,6 @@
  * "6 roles · 3 projects": the two collections a reader scans for. The counts
  * come off the rows the listing already returns, so the cell is a render rather
  * than a request.
- *
- * There is no Updated column beside it, and that is deliberate rather than
- * missed: `CvResponse` carries no `updated_at` while `CVSort` offers
- * `updated_newest`, so the list can be *sorted* by a date it cannot *show*.
- * Filed with the backend.
  */
 
 /** "6 roles", "1 role" — the count and its noun, agreeing. */
