@@ -176,20 +176,30 @@ export function isBehindMore(path: string): boolean {
  * Defined here, beside the nav, so a screen cannot declare a header the nav
  * disagrees with.
  */
+export type MobileAction = {
+	label: string;
+	/** Absent when the screen performs it — see `useHeaderAction`. */
+	href?: string;
+	/** Projects, Résumés and Topics draw a plus; Posts and Applications do not. */
+	plus?: boolean;
+};
+
 export type MobileChrome = {
 	title: string;
 	back: string | null;
 	/** The way back reopens the More sheet, which is not a route to link to. */
 	backToMore?: boolean;
-	action: { label: string; href: string } | null;
+	action: MobileAction | null;
 	tabs: boolean;
 	/** The screen draws its own header, and the shell draws none. */
 	bare?: boolean;
 };
 
-const SECTION_ACTIONS: Record<string, { label: string; href: string }> = {
+const SECTION_ACTIONS: Record<string, MobileAction> = {
 	[CONSOLE_ROUTES.posts]: { label: 'New', href: CONSOLE_CREATE.posts },
-	[CONSOLE_ROUTES.projects]: { label: 'Add', href: CONSOLE_CREATE.projects },
+	[CONSOLE_ROUTES.projects]: { label: 'Add', href: CONSOLE_CREATE.projects, plus: true },
+	[CONSOLE_ROUTES.resumes]: { label: 'New', plus: true },
+	[CONSOLE_ROUTES.topics]: { label: 'New', plus: true },
 	[CONSOLE_ROUTES.applications]: { label: 'Add', href: `${CONSOLE_ROUTES.applications}/new` }
 };
 

@@ -1,9 +1,10 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { ChevronLeft, Ellipsis } from '@lucide/svelte';
+	import { ChevronLeft, Ellipsis, Plus } from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui';
 	import { resolve } from '$app/paths';
 	import { PRODUCT_NAME } from '$lib/shared/config/product';
+	import { headerAction } from '../model/header-action.svelte';
 	import {
 		BELOW,
 		MORE,
@@ -33,6 +34,7 @@
 	}: { path: string; children: Snippet } = $props();
 
 	const chrome = $derived(mobileChrome(path));
+	const performed = $derived(headerAction());
 	const behindMore = $derived(isBehindMore(path));
 
 	// In the script rather than the markup: `{@const}` is only legal as the
@@ -54,6 +56,8 @@
 		sheet?.close();
 	}
 </script>
+
+{#snippet plus()}<Plus size={15} aria-hidden="true" />{/snippet}
 
 <!-- eslint-disable svelte/no-navigation-without-resolve --
 	The nav's destinations come from shared/config/routes, and every one of them
@@ -101,7 +105,15 @@
 				<p class="font-display text-[18px] font-bold text-arch-headline">{chrome.title}</p>
 			</div>
 			{#if chrome.action}
-				<Button label={chrome.action.label} href={chrome.action.href} />
+				<!-- A link where there is an address, a button where the screen does
+				     the work. -->
+				<Button
+					label={chrome.action.label}
+					href={chrome.action.href}
+					icon={chrome.action.plus ? plus : undefined}
+					loading={performed?.loading ?? false}
+					onclick={() => performed?.run()}
+				/>
 			{/if}
 		</header>
 	{/if}

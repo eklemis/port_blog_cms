@@ -10,6 +10,7 @@
 	} from '$lib/entities/topic';
 	import { renameTopic, retireTopic, topicUsage } from '$lib/features/manage-topics';
 	import type { HandlingClass } from '$lib/shared/lib/error-class';
+	import { useHeaderAction } from '$lib/widgets/studio-shell';
 
 	/**
 	 * `/studio/topics` — the shared vocabulary. Screen / Topics 70:382.
@@ -63,6 +64,15 @@
 	let working = $state(false);
 	let failure = $state<string | undefined>();
 	let failureKind = $state<HandlingClass>('notOurs');
+
+	function toggleCreate() {
+		renaming = null;
+		retiring = null;
+		creating = !creating;
+	}
+
+	// Mobile / Topics 98:2963 puts the action in the shell's header.
+	useHeaderAction({ run: toggleCreate });
 
 	async function create() {
 		if (!newTitle.trim() || working) return;
@@ -137,20 +147,15 @@
 </script>
 
 <div class="flex flex-col gap-4">
-	<div class="flex flex-wrap items-center justify-between gap-3 max-md:justify-end">
-		<!-- On a phone the shell's header names the screen, so this is kept for
-		     screen readers and nothing else. -->
+	<!-- On a phone the shell's header names the screen and carries New, so the
+	     title is kept for screen readers and the button is removed, not hidden. -->
+	<div class="flex flex-wrap items-center justify-between gap-3 max-md:contents">
 		<h1 class="font-display text-[19px] font-bold text-arch-headline max-md:sr-only">Topics</h1>
-		<Button
-			label="New topic"
-			onclick={() => {
-				renaming = null;
-				retiring = null;
-				creating = !creating;
-			}}
-		>
-			{#snippet icon()}<Plus size={15} aria-hidden="true" />{/snippet}
-		</Button>
+		<div class="max-md:hidden">
+			<Button label="New topic" onclick={toggleCreate}>
+				{#snippet icon()}<Plus size={15} aria-hidden="true" />{/snippet}
+			</Button>
+		</div>
 	</div>
 
 	<p class="text-[11.5px] text-arch-muted">

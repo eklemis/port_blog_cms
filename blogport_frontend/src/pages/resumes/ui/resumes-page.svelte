@@ -8,6 +8,7 @@
 	import { createCv } from '$lib/features/create-cv';
 	import type { HandlingClass } from '$lib/shared/lib/error-class';
 	import { Pager } from '$lib/widgets/pager';
+	import { useHeaderAction } from '$lib/widgets/studio-shell';
 
 	/**
 	 * `/studio/resumes` — Screen / Résumés 241:5528.
@@ -99,6 +100,14 @@
 		oncreated(result.id);
 	}
 
+	// Mobile / Résumés 243:5720 puts the action in the shell's header.
+	useHeaderAction({
+		run: add,
+		get loading() {
+			return creating;
+		}
+	});
+
 	/**
 	 * A row is named by its role, and a row with no role yet is not a blank cell.
 	 *
@@ -124,13 +133,15 @@
 	Row hrefs are built from ids that arrive at runtime. -->
 
 <div class="flex flex-col gap-4">
-	<div class="flex items-center justify-between gap-4 max-md:justify-end">
-		<!-- On a phone the shell's header names the screen, so this is kept for
-		     screen readers and nothing else. -->
+	<!-- On a phone the shell's header names the screen and carries New, so the
+	     title is kept for screen readers and the button is removed, not hidden. -->
+	<div class="flex items-center justify-between gap-4 max-md:contents">
 		<h1 class="font-display text-[19px] font-bold text-arch-headline max-md:sr-only">Résumés</h1>
-		<Button label="New résumé" loading={creating} onclick={add}>
-			{#snippet icon()}<Plus size={15} aria-hidden="true" />{/snippet}
-		</Button>
+		<div class="max-md:hidden">
+			<Button label="New résumé" loading={creating} onclick={add}>
+				{#snippet icon()}<Plus size={15} aria-hidden="true" />{/snippet}
+			</Button>
+		</div>
 	</div>
 
 	<!-- 241:5528 draws this above the controls. J6's reason for the plural, in

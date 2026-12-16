@@ -1,6 +1,8 @@
 import { expect, test, vi } from 'vitest';
+import { createRawSnippet } from 'svelte';
 import { render } from 'vitest-browser-svelte';
 import { expectNoA11yViolations } from '$lib/shared/test/a11y';
+import { StudioShell } from '$lib/widgets/studio-shell';
 import ResumesPage from './resumes-page.svelte';
 
 /**
@@ -168,6 +170,50 @@ test('New résumé makes the empty document and opens it', async () => {
 	// The name is the one thing known before the builder opens.
 	const [, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
 	expect(JSON.parse(String(init.body))).toMatchObject({ display_name: 'Ada Lovelace' });
+});
+
+/** The shell and the screen are siblings here, as they are in the layout. */
+const shell = (path: string) =>
+	render(StudioShell, {
+		path,
+		children: createRawSnippet(() => ({ render: () => '<p>Beneath the header</p>' }))
+	});
+
+test('New in the phone header makes the same document, once', async () => {
+	// Mobile / Résumés 243:5720 draws the action in the header, not the page.
+	const opened: string[] = [];
+	let release: (response: Response) => void = () => {};
+	const fetchFn = vi.fn(() => new Promise<Response>((resolve) => (release = resolve)));
+	const header = shell('/studio/resumes');
+	render(
+		ResumesPage,
+		props({
+			fetchFn: fetchFn as unknown as typeof fetch,
+			oncreated: (id: string) => opened.push(id)
+		})
+	);
+
+	const button = header.getByRole('banner').getByRole('button', { name: 'New' });
+	await button.click();
+
+	// Busy while the request is out, so a second tap cannot make a second one.
+	await expect.element(button).toHaveAttribute('aria-busy', 'true');
+	await expect.element(button).toBeDisabled();
+
+	release(json({ data: { id: 'cv-new' } }, 201));
+	await vi.waitFor(() => expect(opened).toEqual(['cv-new']));
+	expect(fetchFn).toHaveBeenCalledTimes(1);
+});
+
+test('the header’s New stops answering once the screen is gone', async () => {
+	const fetchFn = vi.fn(async () => json({ data: { id: 'cv-new' } }, 201));
+	const header = shell('/studio/resumes');
+	const screen = render(ResumesPage, props({ fetchFn: fetchFn as unknown as typeof fetch }));
+	screen.unmount();
+
+	await header.getByRole('banner').getByRole('button', { name: 'New' }).click();
+
+	expect(fetchFn).not.toHaveBeenCalled();
 });
 
 test('a refused create says so and opens nothing', async () => {
