@@ -433,11 +433,12 @@ footer{padding:46px 0 70px;color:var(--muted);font-size:.84375rem}
           <tr><td><b>Text at an absurd measure</b></td><td class="dim">Under ~110px with more than 25 characters — one word per line.</td></tr>
           <tr><td><b>Control squeezed</b></td><td class="dim">A non-icon instance under 40px wide. Icons are legitimately small; exclude them or every tab bar is a false positive.</td></tr>
           <tr><td><b>Stacked siblings overlapping</b></td><td class="dim">Vertical auto layout where one child's bottom passes the next child's top.</td></tr>
+          <tr><td><b>Content below the artboard</b></td><td class="dim">A child whose bottom passes the frame's. The seven checks above all measure sideways, so a sheet stacked past the foot of a phone passed every one of them — <code>Mobile / Export PDF</code> hid its paper size, file name and Download button for weeks that way. Added as the eighth.</td></tr>
         </tbody>
       </table>
     </div>
     <p class="caption">
-      Current state: <b>224 screens, zero findings on all six</b>, zero unbound colours.
+      Current state: <b>224 screens, zero findings on all eight</b>, zero unbound colours.
     </p>
   </div>
 </section>
