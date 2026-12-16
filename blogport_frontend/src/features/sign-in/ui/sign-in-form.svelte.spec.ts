@@ -49,7 +49,10 @@ test('a quick sign-in never flashes a spinner', async () => {
 	// inside a blink reads as a glitch rather than as progress. This form had
 	// no spinner at all until the floor was added, which is the other way to
 	// fail the same rule.
-	vi.useFakeTimers({ shouldAdvanceTime: true });
+	//
+	// `shouldAdvanceTime` is off, so only this test moves the clock. With it on,
+	// a slow click on a loaded machine spent the 400ms before the first check.
+	vi.useFakeTimers({ shouldAdvanceTime: false });
 
 	let release: (value: Response) => void = () => {};
 	vi.stubGlobal(
@@ -63,11 +66,13 @@ test('a quick sign-in never flashes a spinner', async () => {
 	const button = screen.getByRole('button', { name: 'Sign in' });
 	expect(button.element().getAttribute('aria-busy')).not.toBe('true');
 
-	await vi.advanceTimersByTimeAsync(400);
+	await vi.advanceTimersByTimeAsync(399);
+	expect(button.element().getAttribute('aria-busy')).not.toBe('true');
+
+	await vi.advanceTimersByTimeAsync(1);
 	expect(button.element().getAttribute('aria-busy')).toBe('true');
 
 	release(new Response(JSON.stringify({ user: VERIFIED }), { status: 200 }));
-	vi.useRealTimers();
 });
 
 /** Fill both fields and press the one amber button. */
@@ -86,6 +91,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	// Here rather than in the test, so a failure cannot leave the next one
+	// running on a stopped clock.
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 });
 
