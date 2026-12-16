@@ -47,7 +47,10 @@ export const POST: RequestHandler = async (event) => {
 			await authenticatedFetch(event, '/api/users/me', {
 				method: 'PUT',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ locale })
+				// `full_name` is required by `UpdateUserRequest` even when only the
+				// locale changes, so the name already on the account is sent back
+				// unchanged. `bio` is left out: absent means leave it alone.
+				body: JSON.stringify({ full_name: event.locals.user.full_name, locale })
 			});
 		} catch {
 			// Best effort. The browser is switched either way.

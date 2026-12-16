@@ -5,9 +5,12 @@
  * Mirrored from Frontend Handoff §03 and no further.
  */
 
+// The full-name rule is shared with the account screen, so it lives in
+// `$lib/shared/lib/full-name` and is re-exported here for register's own use.
+export { FULL_NAME_MAX, FULL_NAME_REQUIRED, fullNameError } from '$lib/shared/lib/full-name';
+
 /** Forms & Interaction Spec §03, the Register table. */
 export const USERNAME_INVALID = 'Letters, numbers and underscores only.';
-export const FULL_NAME_REQUIRED = 'Please add your name.';
 
 /**
  * Not in the copy table, which gives one sentence for username and it is about
@@ -18,7 +21,6 @@ export const USERNAME_TOO_SHORT = 'At least 3 characters.';
 
 export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 50;
-export const FULL_NAME_MAX = 100;
 
 const ALLOWED = /^[A-Za-z0-9_]+$/;
 
@@ -52,9 +54,4 @@ export function usernameError(raw: string): string | undefined {
 export function publicAddress(raw: string): string | undefined {
 	const username = normaliseUsername(raw);
 	return username ? `/${username}` : undefined;
-}
-
-/** Non-empty once trimmed. Not a format — names are not a format. */
-export function fullNameError(raw: string): string | undefined {
-	return raw.trim().length === 0 ? FULL_NAME_REQUIRED : undefined;
 }

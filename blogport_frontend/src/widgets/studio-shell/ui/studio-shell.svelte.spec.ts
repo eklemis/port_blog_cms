@@ -24,9 +24,8 @@ test('renders what it wraps', async () => {
 });
 
 test('offers every console destination that exists, and no others', async () => {
-	// A nav item is a claim that a screen is there. Account is drawn in the
-	// frames and not yet built, so the sidebar does not link it: a 404 from
-	// inside your own console cannot be told apart from something being broken.
+	// A nav item is a claim that a screen is there. All eight the frames draw
+	// are built now, Account last — below the rule, as Screen / Overview draws it.
 	const screen = render(StudioShell, props());
 
 	for (const label of [
@@ -36,16 +35,10 @@ test('offers every console destination that exists, and no others', async () => 
 		'Résumés',
 		'Applications',
 		'Media',
-		'Topics'
+		'Topics',
+		'Account'
 	]) {
 		expect(screen.getByRole('link', { name: label }).elements().length).toBeGreaterThan(0);
-	}
-
-	for (const label of ['Account']) {
-		expect(
-			screen.getByRole('link', { name: label }).elements(),
-			`${label} has no screen to point at`
-		).toHaveLength(0);
 	}
 });
 
