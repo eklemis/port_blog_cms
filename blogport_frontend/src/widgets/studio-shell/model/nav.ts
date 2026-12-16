@@ -9,7 +9,7 @@ import {
 	User
 } from '@lucide/svelte';
 import type { Component } from 'svelte';
-import { CONSOLE_ROUTES } from '$lib/shared/config/routes';
+import { CONSOLE_CREATE, CONSOLE_ROUTES } from '$lib/shared/config/routes';
 
 /**
  * The console's navigation, defined once.
@@ -177,7 +177,8 @@ export type MobileChrome = {
 };
 
 const SECTION_ACTIONS: Record<string, { label: string; href: string }> = {
-	[CONSOLE_ROUTES.posts]: { label: 'New', href: `${CONSOLE_ROUTES.posts}/new` },
+	[CONSOLE_ROUTES.posts]: { label: 'New', href: CONSOLE_CREATE.posts },
+	[CONSOLE_ROUTES.projects]: { label: 'Add', href: CONSOLE_CREATE.projects },
 	[CONSOLE_ROUTES.applications]: { label: 'Add', href: `${CONSOLE_ROUTES.applications}/new` }
 };
 
@@ -187,6 +188,9 @@ export function mobileChrome(path: string): MobileChrome {
 
 	if (here === `${posts}/new`) {
 		return { title: 'New post', back: posts, action: null, tabs: false };
+	}
+	if (here === CONSOLE_CREATE.projects) {
+		return { title: 'New project', back: CONSOLE_ROUTES.projects, action: null, tabs: false };
 	}
 	if (here === `${posts}/archive`) {
 		return { title: 'Archive', back: posts, action: null, tabs: true };

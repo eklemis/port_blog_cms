@@ -137,8 +137,10 @@
 </script>
 
 <div class="flex flex-col gap-4">
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<h1 class="font-display text-[19px] font-bold text-arch-headline">Topics</h1>
+	<div class="flex flex-wrap items-center justify-between gap-3 max-md:justify-end">
+		<!-- On a phone the shell's header names the screen, so this is kept for
+		     screen readers and nothing else. -->
+		<h1 class="font-display text-[19px] font-bold text-arch-headline max-md:sr-only">Topics</h1>
 		<Button
 			label="New topic"
 			onclick={() => {
