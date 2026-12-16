@@ -172,7 +172,8 @@
 </script>
 
 <div class="flex flex-col gap-4">
-	<h1 class="font-display text-[19px] font-bold text-arch-headline">Media</h1>
+	<!-- On a phone the shell's header names the screen. -->
+	<h1 class="font-display text-[19px] font-bold text-arch-headline max-md:sr-only">Media</h1>
 
 	<div class="flex flex-wrap items-center gap-2">
 		{#each TARGETS as entry (entry.id)}

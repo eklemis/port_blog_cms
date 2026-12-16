@@ -112,8 +112,10 @@
 	Row hrefs are built from ids that arrive at runtime. -->
 
 <div class="flex flex-col gap-4">
-	<div class="flex items-center justify-between gap-4">
-		<h1 class="font-display text-[19px] font-bold text-arch-headline">Résumés</h1>
+	<div class="flex items-center justify-between gap-4 max-md:justify-end">
+		<!-- On a phone the shell's header names the screen, so this is kept for
+		     screen readers and nothing else. -->
+		<h1 class="font-display text-[19px] font-bold text-arch-headline max-md:sr-only">Résumés</h1>
 		<Button label="New résumé" loading={creating} onclick={add}>
 			{#snippet icon()}<Plus size={15} aria-hidden="true" />{/snippet}
 		</Button>

@@ -227,6 +227,24 @@ test('a section names itself, with its primary action beside it', () => {
 	});
 });
 
+test('projects carries its action in the header, as its frame draws it', () => {
+	// Mobile / Projects list 98:2718.
+	expect(mobileChrome('/studio/projects').action).toEqual({
+		label: 'Add',
+		href: '/studio/projects/new'
+	});
+});
+
+test('a new project is a screen inside projects, with a way back', () => {
+	// Mobile / New project 226:5545. It read "Projects" over a form.
+	expect(mobileChrome('/studio/projects/new')).toMatchObject({
+		title: 'New project',
+		back: '/studio/projects',
+		action: null,
+		tabs: false
+	});
+});
+
 test('a screen inside a section gets a way back instead of the section name', () => {
 	// Mobile / New post 97:2871 and Mobile / Posts archive 97:2744: "‹ New post",
 	// "‹ Archive".

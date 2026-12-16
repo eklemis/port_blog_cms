@@ -76,11 +76,15 @@
 	Row hrefs are built from ids that arrive at runtime. -->
 
 <div class="flex flex-col gap-4">
-	<div class="flex items-center justify-between gap-4">
-		<h1 class="font-display text-[19px] font-bold text-arch-headline">Projects</h1>
-		<Button label="Add project" href={NEW}>
-			{#snippet icon()}<Plus size={15} aria-hidden="true" />{/snippet}
-		</Button>
+	<!-- On a phone the shell's header names the screen and carries Add, so the
+	     title is kept for screen readers and the button is removed, not hidden. -->
+	<div class="flex items-center justify-between gap-4 max-md:contents">
+		<h1 class="font-display text-[19px] font-bold text-arch-headline max-md:sr-only">Projects</h1>
+		<div class="max-md:hidden">
+			<Button label="Add project" href={NEW}>
+				{#snippet icon()}<Plus size={15} aria-hidden="true" />{/snippet}
+			</Button>
+		</div>
 	</div>
 
 	<!-- 70:2 draws this above the table. §02 asks for the fact to be stated
