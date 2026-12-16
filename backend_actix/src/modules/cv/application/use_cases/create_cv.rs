@@ -1,5 +1,6 @@
 use crate::cv::application::ports::outgoing::{CVRepository, CVRepositoryError, CreateCVData};
 use crate::cv::domain::entities::CVInfo;
+use crate::cv::domain::text_limits::{check_text_limits, CVTextTooLong};
 use async_trait::async_trait;
 use std::fmt;
 use uuid::Uuid;
@@ -7,6 +8,8 @@ use uuid::Uuid;
 /// Why creating a CV failed.
 #[derive(Debug, Clone)]
 pub enum CreateCVError {
+    /// A short text field would not fit its column.
+    TextTooLong(CVTextTooLong),
     /// The store could not be reached, or the write failed.
     RepositoryError(String),
 }
@@ -14,6 +17,7 @@ pub enum CreateCVError {
 impl fmt::Display for CreateCVError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            CreateCVError::TextTooLong(err) => write!(f, "{}", err),
             CreateCVError::RepositoryError(msg) => {
                 write!(f, "repository error: {}", msg)
             }
@@ -52,6 +56,9 @@ where
     R: CVRepository + Sync + Send,
 {
     async fn execute(&self, user_id: Uuid, cv_data: CreateCVData) -> Result<CVInfo, CreateCVError> {
+        check_text_limits(&cv_data.role, &cv_data.display_name, &cv_data.photo_url)
+            .map_err(CreateCVError::TextTooLong)?;
+
         self.cv_repository
             .create_cv(user_id, cv_data)
             .await
@@ -288,7 +295,9 @@ mod tests {
 
         let result = use_case.execute(user_id, cv_data).await;
 
-        let CreateCVError::RepositoryError(msg) = result.expect_err("Expected error, got Ok");
+        let Err(CreateCVError::RepositoryError(msg)) = result else {
+            panic!("Expected RepositoryError, got {:?}", result);
+        };
 
         assert_eq!(msg, "DB insert failed");
     }
@@ -303,7 +312,9 @@ mod tests {
 
         let result = use_case.execute(user_id, cv_data).await;
 
-        let CreateCVError::RepositoryError(msg) = result.expect_err("Expected error, got Ok");
+        let Err(CreateCVError::RepositoryError(msg)) = result else {
+            panic!("Expected RepositoryError, got {:?}", result);
+        };
 
         assert_eq!(msg, "Unknown repo error");
     }
@@ -320,7 +331,9 @@ mod tests {
 
         let result = use_case.execute(user_id, cv_data).await;
 
-        let CreateCVError::RepositoryError(msg) = result.expect_err("Expected error, got Ok");
+        let Err(CreateCVError::RepositoryError(msg)) = result else {
+            panic!("Expected RepositoryError, got {:?}", result);
+        };
 
         assert_eq!(msg, "Connection timeout");
     }

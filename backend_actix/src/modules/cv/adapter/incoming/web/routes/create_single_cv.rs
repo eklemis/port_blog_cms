@@ -3,6 +3,7 @@ use crate::auth::adapter::incoming::web::extractors::auth::VerifiedUser;
 use crate::cv::adapter::incoming::web::dto::{
     ContactDetailDto, CoreSkillDto, CvResponse, EducationDto, ExperienceDto, HighlightedProjectDto,
 };
+use crate::cv::adapter::incoming::web::text_limits::text_too_long_response;
 use crate::cv::application::ports::outgoing::CreateCVData;
 use crate::cv::application::use_cases::create_cv::CreateCVError;
 use crate::shared::api::ApiResponse;
@@ -16,7 +17,7 @@ use utoipa::ToSchema;
 #[derive(Deserialize, Serialize, ToSchema)]
 pub struct CreateCVRequest {
     /// Professional role or job title
-    #[schema(example = "Senior Software Engineer")]
+    #[schema(example = "Senior Software Engineer", max_length = 100)]
     pub role: String,
 
     /// Professional biography
@@ -24,11 +25,11 @@ pub struct CreateCVRequest {
     pub bio: String,
 
     /// Display name for the CV
-    #[schema(example = "John Doe")]
+    #[schema(example = "John Doe", max_length = 100)]
     pub display_name: String,
 
     /// URL to profile photo
-    #[schema(example = "https://example.com/photos/profile.jpg")]
+    #[schema(example = "https://example.com/photos/profile.jpg", max_length = 500)]
     pub photo_url: String,
 
     /// Headline skills, in display order.
@@ -83,6 +84,11 @@ pub struct CreateCVRequest {
             })
         ),
         (
+            status = 400,
+            description = "Malformed request body, or a field longer than it may be: `INVALID_ROLE`, `INVALID_DISPLAY_NAME` or `INVALID_PHOTO_URL`",
+            body = ErrorResponse
+        ),
+        (
             status = 401,
             description = "Not authenticated or not verified",
             body = ErrorResponse
@@ -125,6 +131,7 @@ pub async fn create_cv_handler(
     match data.create_cv_use_case.execute(user.user_id, cv_data).await {
         Ok(created) => ApiResponse::created(CvResponse::from(created)),
 
+        Err(CreateCVError::TextTooLong(e)) => text_too_long_response(e),
         Err(CreateCVError::RepositoryError(e)) => {
             error!("Repository error creating CV: {}", e);
             ApiResponse::internal_error()

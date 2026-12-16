@@ -1,11 +1,14 @@
 use crate::cv::application::ports::outgoing::{CVRepository, CVRepositoryError, UpdateCVData};
 use crate::cv::domain::entities::CVInfo;
+use crate::cv::domain::text_limits::{check_text_limits, CVTextTooLong};
 use async_trait::async_trait;
 use uuid::Uuid;
 
 /// Why a full replacement failed.
 #[derive(Debug, Clone)]
 pub enum UpdateCVError {
+    /// A short text field would not fit its column.
+    TextTooLong(CVTextTooLong),
     /// No CV matched the id.
     CVNotFound,
     /// The store could not be reached, or the write failed.
@@ -70,6 +73,9 @@ where
             // Do NOT leak existence of CVs belonging to other users
             return Err(UpdateCVError::CVNotFound);
         }
+
+        check_text_limits(&cv_data.role, &cv_data.display_name, &cv_data.photo_url)
+            .map_err(UpdateCVError::TextTooLong)?;
 
         // 3️⃣ Perform update
         self.repository

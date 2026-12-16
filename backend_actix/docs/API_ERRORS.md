@@ -113,6 +113,9 @@ one.
 | `INVALID_TITLE` | 400 Bad Request | The title is not acceptable for this resource. |
 | `EMPTY_TITLE` | 400 Bad Request | The title was empty once trimmed. |
 | `TITLE_TOO_LONG` | 400 Bad Request | The title exceeds the maximum length. |
+| `INVALID_ROLE` | 400 Bad Request | The CV's role is longer than 100 characters. An empty one is accepted. |
+| `INVALID_DISPLAY_NAME` | 400 Bad Request | The CV's display name is longer than 100 characters. An empty one is accepted. |
+| `INVALID_PHOTO_URL` | 400 Bad Request | The CV's photo URL is longer than 500 characters. An empty one is accepted. |
 | `INVALID_CONTENT` | 400 Bad Request | The post body is empty or otherwise unacceptable. |
 
 ## Uploads
@@ -144,4 +147,4 @@ one.
 
 ---
 
-60 codes in total. This file is generated from `src/shared/api/error_code.rs`; add a variant there and regenerate.
+63 codes in total. This file is generated from `src/shared/api/error_code.rs`; add a variant there and regenerate.

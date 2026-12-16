@@ -5396,6 +5396,16 @@
               }
             }
           },
+          "400": {
+            "description": "Malformed request body, or a field longer than it may be: `INVALID_ROLE`, `INVALID_DISPLAY_NAME` or `INVALID_PHOTO_URL`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not authenticated or not verified",
             "content": {
@@ -5772,7 +5782,7 @@
             }
           },
           "400": {
-            "description": "Malformed request body",
+            "description": "Malformed request body, or a field longer than it may be: `INVALID_ROLE`, `INVALID_DISPLAY_NAME` or `INVALID_PHOTO_URL`",
             "content": {
               "application/json": {
                 "schema": {
@@ -6071,7 +6081,7 @@
             }
           },
           "400": {
-            "description": "Malformed request body",
+            "description": "Malformed request body, or a field longer than it may be: `INVALID_ROLE`, `INVALID_DISPLAY_NAME` or `INVALID_PHOTO_URL`",
             "content": {
               "application/json": {
                 "schema": {
@@ -13580,7 +13590,8 @@
           "display_name": {
             "type": "string",
             "description": "Display name for the CV",
-            "example": "John Doe"
+            "example": "John Doe",
+            "maxLength": 100
           },
           "educations": {
             "type": "array",
@@ -13614,12 +13625,14 @@
           "photo_url": {
             "type": "string",
             "description": "URL to profile photo",
-            "example": "https://example.com/photos/profile.jpg"
+            "example": "https://example.com/photos/profile.jpg",
+            "maxLength": 500
           },
           "role": {
             "type": "string",
             "description": "Professional role or job title",
-            "example": "Senior Software Engineer"
+            "example": "Senior Software Engineer",
+            "maxLength": 100
           }
         }
       },
@@ -14100,6 +14113,9 @@
           "INVALID_TITLE",
           "EMPTY_TITLE",
           "TITLE_TOO_LONG",
+          "INVALID_ROLE",
+          "INVALID_DISPLAY_NAME",
+          "INVALID_PHOTO_URL",
           "INVALID_CONTENT",
           "INVALID_FILE_NAME",
           "INVALID_EXTENSION",
@@ -15157,7 +15173,8 @@
               "string",
               "null"
             ],
-            "description": "New display name, or `None` to leave it."
+            "description": "New display name, or `None` to leave it.",
+            "maxLength": 100
           },
           "educations": {
             "oneOf": [
@@ -15205,14 +15222,16 @@
               "string",
               "null"
             ],
-            "description": "New portrait URL, or `None` to leave it."
+            "description": "New portrait URL, or `None` to leave it.",
+            "maxLength": 500
           },
           "role": {
             "type": [
               "string",
               "null"
             ],
-            "description": "New role, or `None` to leave it."
+            "description": "New role, or `None` to leave it.",
+            "maxLength": 100
           }
         }
       },
@@ -16692,7 +16711,8 @@
           },
           "display_name": {
             "type": "string",
-            "description": "Name shown on the CV."
+            "description": "Name shown on the CV.",
+            "maxLength": 100
           },
           "educations": {
             "type": "array",
@@ -16725,11 +16745,13 @@
           },
           "photo_url": {
             "type": "string",
-            "description": "Portrait image. Empty when unset."
+            "description": "Portrait image. Empty when unset.",
+            "maxLength": 500
           },
           "role": {
             "type": "string",
-            "description": "Job title shown under the display name."
+            "description": "Job title shown under the display name.",
+            "maxLength": 100
           }
         }
       },

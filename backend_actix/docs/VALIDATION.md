@@ -92,6 +92,26 @@ than quietly publishing a blank page.
 An unfinished draft sitting in its author's own console was never the thing the
 rule protected against.
 
+## Résumés
+
+Applies to `POST /api/cvs`, `PUT /api/cvs/{cv_id}` and `PATCH /api/cvs/{cv_id}`.
+
+| Field | Rule | Code |
+| --- | --- | --- |
+| `role` | ≤ 100 characters | `INVALID_ROLE` |
+| `display_name` | ≤ 100 characters | `INVALID_DISPLAY_NAME` |
+| `photo_url` | ≤ 500 characters | `INVALID_PHOTO_URL` |
+
+These three are declared in the spec as `maxLength`. Nothing is trimmed, so
+surrounding spaces count. `photo_url` is not checked for being a URL.
+
+**There is no minimum, on purpose.** The console creates a résumé with every
+field empty and fills it in from the builder, so adding a non-empty rule to any
+of these breaks "+ New résumé". `bio` has no limit of its own.
+
+If more than one field is too long, the response names the first, in the order
+above.
+
 ## Uploads
 
 `POST /api/media/upload-url`. **The bytes never pass through the API** — the

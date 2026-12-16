@@ -2,11 +2,14 @@ use crate::cv::application::ports::outgoing::{
     CVRepository, CVRepositoryError, PatchCVData, UpdateCVData,
 };
 use crate::cv::domain::entities::CVInfo;
+use crate::cv::domain::text_limits::{check_text_limits, CVTextTooLong};
 use uuid::Uuid;
 
 /// Why a partial update failed.
 #[derive(Debug, Clone)]
 pub enum PatchCVError {
+    /// A short text field would not fit its column.
+    TextTooLong(CVTextTooLong),
     /// No CV matched the id.
     CVNotFound,
     /// The store could not be reached, or the write failed.
@@ -89,6 +92,9 @@ where
             // the field.
             language: Some(data.language.unwrap_or(existing.language)),
         };
+
+        check_text_limits(&merged.role, &merged.display_name, &merged.photo_url)
+            .map_err(PatchCVError::TextTooLong)?;
 
         // 4️⃣ Delegate to existing update logic
         self.repository
