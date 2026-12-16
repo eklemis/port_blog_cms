@@ -18,8 +18,8 @@
 	 * takes the edit as stored the moment Save is pressed, and puts back what it
 	 * believed was stored if the API refuses. The edits themselves always stay.
 	 *
-	 * Mobile / Account 90:2299 leaves Email and Bio out; they are hidden under
-	 * 768px rather than removed, so the same form is the same form everywhere.
+	 * Mobile / Account 90:2299 leaves Email out, deliberately: it is a read-only
+	 * fact, and everything that can be changed is there at every width (§14).
 	 */
 	let {
 		username,
@@ -128,7 +128,7 @@
 		onblur={() => (nameError = fullNameError(fullName))}
 	/>
 
-	<div class="flex flex-col gap-1.5 max-md:hidden">
+	<div class="flex flex-col gap-1.5">
 		<label for="profile-bio" class="text-[12px] text-arch-muted">Bio</label>
 		<textarea
 			id="profile-bio"
@@ -145,8 +145,11 @@
 
 	<InlineAlert message={failure} kind={failureKind} />
 
-	<div class="flex items-center justify-between gap-3 border-t border-arch-line pt-4">
-		<!-- Speaks of the bio, so it goes where the bio goes. -->
+	<div
+		class="flex items-center justify-between gap-3 border-arch-line max-md:justify-end md:border-t
+		       md:pt-4"
+	>
+		<!-- The phone frame draws Save alone at the end of the row. -->
 		<p class="max-w-[300px] text-[11px] text-arch-muted max-md:hidden">
 			Untouched fields are never sent — a name-only edit will not wipe your bio.
 		</p>

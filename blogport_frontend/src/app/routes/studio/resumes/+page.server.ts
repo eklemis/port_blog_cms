@@ -20,6 +20,7 @@ type Row = {
 	bio: string;
 	experiences: unknown[];
 	highlighted_projects: unknown[];
+	updated_at: string;
 };
 
 type Page = { items: Row[]; total: number; page: number; per_page: number };

@@ -3,6 +3,7 @@
 	import { Plus, Search } from '@lucide/svelte';
 	import { Button, EmptyState, InlineAlert } from '$lib/shared/ui';
 	import { CONSOLE_ROUTES } from '$lib/shared/config/routes';
+	import { relativeDate } from '$lib/shared/lib/relative-time';
 	import { sectionsLine } from '$lib/entities/cv';
 	import { createCv } from '$lib/features/create-cv';
 	import type { HandlingClass } from '$lib/shared/lib/error-class';
@@ -11,15 +12,14 @@
 	/**
 	 * `/studio/resumes` — Screen / Résumés 241:5528.
 	 *
-	 * Three columns: Résumé, Summary, Sections. Search and a sort, and no topic
-	 * filter — §02: "no topic filter, because a CV carries no topics."
+	 * Four columns: Résumé, Summary, Sections, Updated. Tablet 241:5800 drops
+	 * Summary, and Mobile 243:5720 moves the date onto the counts line. Search
+	 * and a sort, and no topic filter — §02: "no topic filter, because a CV
+	 * carries no topics."
 	 *
-	 * **Where every other list has UPDATED, this one has SECTIONS**, and that is
-	 * a gap being shown rather than a choice being made: `CvResponse` carries no
-	 * `updated_at` while `CVSort` offers `updated_newest`, so the list can be
-	 * sorted by a date it cannot display. The sort is offered because it works;
-	 * the column is absent because the field is. Filed with the backend, with
-	 * two others on the same document.
+	 * **Updated, never "Edited"** — §09. A database trigger stamps it on every
+	 * write, so archiving and restoring move it too, and "Edited" would claim
+	 * something about authorship the value does not carry.
 	 */
 	type Row = {
 		id: string;
@@ -27,6 +27,7 @@
 		bio: string;
 		experiences: unknown[];
 		highlighted_projects: unknown[];
+		updated_at: string;
 	};
 
 	let {
@@ -106,6 +107,17 @@
 	 * thing it must not become.
 	 */
 	const title = (row: Row) => row.role.trim() || 'Untitled résumé';
+
+	/**
+	 * Fixed widths for the two short columns, so the name and the summary split
+	 * what is left and a long bio cannot push the date off the row.
+	 */
+	const COLUMNS = [
+		{ label: 'Résumé', class: '' },
+		{ label: 'Summary', class: 'hidden lg:table-cell' },
+		{ label: 'Sections', class: 'w-[180px]' },
+		{ label: 'Updated', class: 'w-[150px]' }
+	];
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve --
@@ -168,16 +180,16 @@
 		     semantics along with the column headers; at that width the headers
 		     are not drawn either, and each cell carries its own meaning. -->
 		<div class="md:rounded-xl md:border md:border-arch-line md:bg-arch-surface">
-			<table class="block w-full border-collapse text-left md:table">
+			<table class="block w-full border-collapse text-left md:table md:table-fixed">
 				<thead class="hidden md:table-header-group">
 					<tr class="border-b border-arch-line">
-						{#each ['Résumé', 'Summary', 'Sections'] as column (column)}
+						{#each COLUMNS as column (column.label)}
 							<th
 								scope="col"
 								class="px-5 py-3 font-mono text-[9px] font-normal tracking-[0.9px]
-								       text-arch-muted uppercase"
+								       text-arch-muted uppercase {column.class}"
 							>
-								{column}
+								{column.label}
 							</th>
 						{/each}
 					</tr>
@@ -186,9 +198,9 @@
 					{#each resumes as resume (resume.id)}
 						<tr
 							class="flex flex-col gap-2 rounded-xl border border-arch-line bg-arch-surface p-4
-							       md:table-row md:rounded-none md:border-0 md:border-b md:p-0 md:last:border-0"
+							       md:table-row md:rounded-none md:border-0 md:border-b md:bg-transparent md:p-0 md:last:border-0"
 						>
-							<td class="md:px-5 md:py-3.5">
+							<td class="md:px-5 md:py-3.5 md:text-[13px]">
 								<a
 									href="{CONSOLE_ROUTES.resumes}/{encodeURIComponent(resume.id)}"
 									class="text-[15px] font-bold text-arch-headline hover:text-arch-accent-ink
@@ -197,25 +209,34 @@
 									{title(resume)}
 								</a>
 							</td>
-							<!-- The bio, clamped rather than cut in the table: a summary
-							     ending in an ellipsis mid-word is a sentence nobody wrote.
-							     On a card it is short enough to read whole. -->
+							<!-- One line in the table: a row that grows with its longest
+							     bio stops being a table. Tablet drops it, and a card has
+							     room to read it whole. -->
 							<td
 								class="order-last text-[12.5px] leading-[19px] text-arch-headline
-								       md:order-none md:max-w-[420px] md:px-5 md:py-3.5 md:text-[12px] md:leading-[18px]"
+								       md:hidden lg:table-cell lg:truncate lg:px-5 lg:py-3.5 lg:text-[12px]"
 							>
-								<span class="md:line-clamp-2">{resume.bio}</span>
+								{resume.bio}
 							</td>
-							<td class="md:px-5 md:py-3.5 md:whitespace-nowrap">
+							<td class="md:px-5 md:py-3.5 md:text-[11.5px] md:whitespace-nowrap">
 								<!-- A pill on the card, plain text in the column: on a card
-								     it is the only thing between two runs of prose. -->
+								     it is the only thing between two runs of prose. The date
+								     joins it there, having no column of its own. -->
 								<span
 									class="inline-block rounded-full bg-arch-surface-2 px-2.5 py-[5px] text-[11px]
 									       leading-[1.2] text-arch-muted
-									       md:rounded-none md:bg-transparent md:p-0 md:text-[11.5px]"
+									       md:inline md:bg-transparent md:p-0 md:text-[11.5px]"
 								>
-									{sectionsLine(resume)}
+									{sectionsLine(resume)}<span class="md:hidden"
+										>{` · ${relativeDate(resume.updated_at)}`}</span
+									>
 								</span>
+							</td>
+							<td
+								class="hidden text-[11.5px] text-arch-muted md:table-cell md:px-5 md:py-3.5
+								       md:whitespace-nowrap"
+							>
+								{relativeDate(resume.updated_at)}
 							</td>
 						</tr>
 					{/each}
@@ -254,7 +275,7 @@
 		     buttons with one name are two things to tell apart by position. -->
 		<EmptyState
 			title="No résumés yet."
-			message="One document per audience. This one starts empty and is named as you write it."
+			message="A résumé here is one version of you, written for one audience. Most people end up with several."
 		/>
 	{/if}
 </div>
