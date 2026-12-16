@@ -1,6 +1,8 @@
 import { expect, test, vi } from 'vitest';
+import { createRawSnippet } from 'svelte';
 import { render } from 'vitest-browser-svelte';
 import { expectNoA11yViolations } from '$lib/shared/test/a11y';
+import { StudioShell } from '$lib/widgets/studio-shell';
 import TopicsPage from './topics-page.svelte';
 
 /**
@@ -265,4 +267,22 @@ test('the column and the retire question never disagree', async () => {
 	await expect
 		.element(screen.getByText('Retire «Rust»? It’s on 6 posts and 2 projects.'))
 		.toBeInTheDocument();
+});
+
+/** The shell and the screen are siblings here, as they are in the layout. */
+const shell = (path: string) =>
+	render(StudioShell, {
+		path,
+		children: createRawSnippet(() => ({ render: () => '<p>Beneath the header</p>' }))
+	});
+
+test('New in the phone header opens the same form', async () => {
+	// Mobile / Topics 98:2963.
+	const header = shell('/studio/topics');
+	const screen = render(TopicsPage, props());
+
+	await header.getByRole('banner').getByRole('button', { name: 'New' }).click();
+
+	await expect.element(screen.getByRole('textbox', { name: 'Title' })).toBeInTheDocument();
+	await expect.element(screen.getByRole('button', { name: 'Create topic' })).toBeInTheDocument();
 });

@@ -232,8 +232,19 @@ test('projects carries its action in the header, as its frame draws it', () => {
 	// Mobile / Projects list 98:2718.
 	expect(mobileChrome('/studio/projects').action).toEqual({
 		label: 'Add',
-		href: '/studio/projects/new'
+		href: '/studio/projects/new',
+		plus: true
 	});
+});
+
+test('résumés and topics carry New, which is the screen’s to perform', () => {
+	// Mobile / Résumés 243:5720 and Mobile / Topics 98:2963. Neither has an
+	// address: one creates a document and the other opens a form in place.
+	expect(mobileChrome('/studio/resumes').action).toEqual({ label: 'New', plus: true });
+	expect(mobileChrome('/studio/topics').action).toEqual({ label: 'New', plus: true });
+
+	// Only the section itself. Inside a résumé there is nothing to make new.
+	expect(mobileChrome('/studio/resumes/cv-1').action).toBeNull();
 });
 
 test('a new project is a screen inside projects, with a way back', () => {
@@ -280,8 +291,8 @@ test('anywhere else is named from the nav, with nothing added', () => {
 		action: null,
 		tabs: true
 	});
-	expect(mobileChrome('/studio/topics')).toEqual({
-		title: 'Topics',
+	expect(mobileChrome('/studio/media')).toEqual({
+		title: 'Media',
 		back: null,
 		action: null,
 		tabs: true
