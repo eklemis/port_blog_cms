@@ -2712,7 +2712,7 @@ export interface components {
          * @example USER_NOT_FOUND
          * @enum {string}
          */
-        ErrorCode: "MISSING_AUTH_HEADER" | "INVALID_CREDENTIALS" | "INVALID_TOKEN" | "TOKEN_INVALID" | "TOKEN_EXPIRED" | "TOKEN_NOT_YET_VALID" | "INVALID_TOKEN_TYPE" | "INVALID_RESET_TOKEN" | "EMAIL_NOT_VERIFIED" | "USER_DELETED" | "FORBIDDEN" | "USER_UNAUTHORIZED" | "CV_UNAUTHORIZED" | "POST_UNAUTHORIZED" | "USER_NOT_FOUND" | "CV_NOT_FOUND" | "POST_NOT_FOUND" | "PROJECT_NOT_FOUND" | "TOPIC_NOT_FOUND" | "MEDIA_NOT_FOUND" | "JOB_NOT_FOUND" | "APPLICATION_NOT_FOUND" | "VARIANT_NOT_FOUND" | "TARGET_NOT_FOUND" | "USER_ALREADY_EXISTS" | "TOPIC_ALREADY_EXISTS" | "SLUG_ALREADY_EXISTS" | "VALIDATION_ERROR" | "INVALID_REQUEST" | "MISSING_FIELD" | "BULK_TOO_LARGE" | "BULK_EMPTY" | "AI_QUOTA_EXCEEDED" | "AI_REFUSED" | "AI_UPSTREAM_ERROR" | "AI_TIMEOUT" | "AI_DISABLED" | "AI_FETCH_FAILED" | "SNAPSHOT_REQUIRED" | "INVALID_EMAIL" | "INVALID_PASSWORD" | "INVALID_USERNAME" | "INVALID_FULL_NAME" | "INVALID_SLUG" | "INVALID_TITLE" | "EMPTY_TITLE" | "TITLE_TOO_LONG" | "INVALID_CONTENT" | "INVALID_FILE_NAME" | "INVALID_EXTENSION" | "INVALID_MIME_TYPE" | "MIME_EXTENSION_MISMATCH" | "FILE_TOO_LARGE" | "INVALID_DIMENSIONS" | "MEDIA_PENDING" | "MEDIA_PROCESSING" | "MEDIA_FAILED" | "STORAGE_ERROR" | "RATE_LIMITED" | "INTERNAL_ERROR";
+        ErrorCode: "MISSING_AUTH_HEADER" | "INVALID_CREDENTIALS" | "INVALID_TOKEN" | "TOKEN_INVALID" | "TOKEN_EXPIRED" | "TOKEN_NOT_YET_VALID" | "INVALID_TOKEN_TYPE" | "INVALID_RESET_TOKEN" | "EMAIL_NOT_VERIFIED" | "USER_DELETED" | "FORBIDDEN" | "USER_UNAUTHORIZED" | "CV_UNAUTHORIZED" | "POST_UNAUTHORIZED" | "USER_NOT_FOUND" | "CV_NOT_FOUND" | "POST_NOT_FOUND" | "PROJECT_NOT_FOUND" | "TOPIC_NOT_FOUND" | "MEDIA_NOT_FOUND" | "JOB_NOT_FOUND" | "APPLICATION_NOT_FOUND" | "VARIANT_NOT_FOUND" | "TARGET_NOT_FOUND" | "USER_ALREADY_EXISTS" | "TOPIC_ALREADY_EXISTS" | "SLUG_ALREADY_EXISTS" | "VALIDATION_ERROR" | "INVALID_REQUEST" | "MISSING_FIELD" | "BULK_TOO_LARGE" | "BULK_EMPTY" | "AI_QUOTA_EXCEEDED" | "AI_REFUSED" | "AI_UPSTREAM_ERROR" | "AI_TIMEOUT" | "AI_DISABLED" | "AI_FETCH_FAILED" | "SNAPSHOT_REQUIRED" | "INVALID_EMAIL" | "INVALID_PASSWORD" | "INVALID_USERNAME" | "INVALID_FULL_NAME" | "INVALID_SLUG" | "INVALID_TITLE" | "EMPTY_TITLE" | "TITLE_TOO_LONG" | "INVALID_ROLE" | "INVALID_DISPLAY_NAME" | "INVALID_PHOTO_URL" | "INVALID_CONTENT" | "INVALID_FILE_NAME" | "INVALID_EXTENSION" | "INVALID_MIME_TYPE" | "MIME_EXTENSION_MISMATCH" | "FILE_TOO_LARGE" | "INVALID_DIMENSIONS" | "MEDIA_PENDING" | "MEDIA_PROCESSING" | "MEDIA_FAILED" | "STORAGE_ERROR" | "RATE_LIMITED" | "INTERNAL_ERROR";
         /** @description The `error` object inside a failed response. */
         ErrorDetail: {
             /**
@@ -8285,6 +8285,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description Malformed request body, or a field longer than it may be: `INVALID_ROLE`, `INVALID_DISPLAY_NAME` or `INVALID_PHOTO_URL` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Not authenticated or not verified */
             401: {
                 headers: {
@@ -8544,7 +8553,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Malformed request body */
+            /** @description Malformed request body, or a field longer than it may be: `INVALID_ROLE`, `INVALID_DISPLAY_NAME` or `INVALID_PHOTO_URL` */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -8773,7 +8782,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Malformed request body */
+            /** @description Malformed request body, or a field longer than it may be: `INVALID_ROLE`, `INVALID_DISPLAY_NAME` or `INVALID_PHOTO_URL` */
             400: {
                 headers: {
                     [name: string]: unknown;

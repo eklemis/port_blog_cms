@@ -4,7 +4,7 @@ import { ALERT_TONE, CLASSIFIED, handlingClass } from './error-class';
 /**
  * Console Blueprint §07 — classify first, then write the sentence.
  *
- * Sixty codes, ten classes. It was six classes and forty-one codes when this
+ * Sixty-three codes, ten classes. It was six classes and forty-one codes when this
  * was first written; twenty-eight codes had no class at all, which the designer
  * found by chasing a one-row question about a dead reset link.
  *
@@ -106,11 +106,11 @@ test('a token screen does not reclassify codes that are not about tokens', () =>
 // ── the table itself ───────────────────────────────────────────────────────
 
 test('every code the API can send has a class', () => {
-	// Sixty, counted from `error_code.rs`. The last time this table went stale
+	// Sixty-three, counted from `error_code.rs`. The last time this table went stale
 	// it took twenty-eight codes with it, so the count is asserted rather than
 	// assumed.
-	expect(CLASSIFIED).toHaveLength(60);
-	expect(new Set(CLASSIFIED).size, 'a code in two rows').toBe(60);
+	expect(CLASSIFIED).toHaveLength(63);
+	expect(new Set(CLASSIFIED).size, 'a code in two rows').toBe(63);
 });
 
 test('a code we have never seen offers retry rather than blame', () => {

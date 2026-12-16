@@ -183,6 +183,12 @@ error_codes! {
         "The title was empty once trimmed.";
     "Request validation" | TitleTooLong        => "TITLE_TOO_LONG", BAD_REQUEST,
         "The title exceeds the maximum length.";
+    "Request validation" | InvalidRole         => "INVALID_ROLE", BAD_REQUEST,
+        "The CV's role is longer than 100 characters. An empty one is accepted.";
+    "Request validation" | InvalidDisplayName  => "INVALID_DISPLAY_NAME", BAD_REQUEST,
+        "The CV's display name is longer than 100 characters. An empty one is accepted.";
+    "Request validation" | InvalidPhotoUrl     => "INVALID_PHOTO_URL", BAD_REQUEST,
+        "The CV's photo URL is longer than 500 characters. An empty one is accepted.";
     "Request validation" | InvalidContent      => "INVALID_CONTENT", BAD_REQUEST,
         "The post body is empty or otherwise unacceptable.";
 

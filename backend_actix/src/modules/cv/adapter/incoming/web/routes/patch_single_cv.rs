@@ -3,6 +3,7 @@ use crate::auth::adapter::incoming::web::extractors::auth::VerifiedUser;
 use crate::cv::adapter::incoming::web::dto::{
     ContactDetailDto, CoreSkillDto, CvResponse, EducationDto, ExperienceDto, HighlightedProjectDto,
 };
+use crate::cv::adapter::incoming::web::text_limits::text_too_long_response;
 use crate::cv::application::ports::outgoing::PatchCVData;
 use crate::cv::application::use_cases::patch_cv::PatchCVError;
 use crate::shared::api::{ApiResponse, ErrorCode};
@@ -32,10 +33,13 @@ pub struct PatchCVRequest {
     /// New bio, or `None` to leave it.
     pub bio: Option<String>,
     /// New role, or `None` to leave it.
+    #[schema(max_length = 100)]
     pub role: Option<String>,
     /// New portrait URL, or `None` to leave it.
+    #[schema(max_length = 500)]
     pub photo_url: Option<String>,
     /// New display name, or `None` to leave it.
+    #[schema(max_length = 100)]
     pub display_name: Option<String>,
 
     /// Replaces the skills list when present.
@@ -75,7 +79,7 @@ pub struct PatchCVRequest {
             description = "CV updated successfully",
             body = inline(SuccessResponse<CvResponse>)
         ),
-        (status = 400, description = "Malformed request body", body = ErrorResponse),
+        (status = 400, description = "Malformed request body, or a field longer than it may be: `INVALID_ROLE`, `INVALID_DISPLAY_NAME` or `INVALID_PHOTO_URL`", body = ErrorResponse),
         (status = 401, description = "Not authenticated", body = ErrorResponse),
         (status = 403, description = "Email not verified", body = ErrorResponse),
         (
@@ -137,6 +141,7 @@ pub async fn patch_cv_handler(
         Err(PatchCVError::CVNotFound) => {
             ApiResponse::not_found(ErrorCode::CvNotFound, "CV not found")
         }
+        Err(PatchCVError::TextTooLong(e)) => text_too_long_response(e),
         Err(PatchCVError::RepositoryError(e)) => {
             error!("Repository error patching CV: {}", e);
             ApiResponse::internal_error()

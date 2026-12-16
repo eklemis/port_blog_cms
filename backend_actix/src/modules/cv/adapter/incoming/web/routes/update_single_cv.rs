@@ -3,6 +3,7 @@ use crate::auth::adapter::incoming::web::extractors::auth::VerifiedUser;
 use crate::cv::adapter::incoming::web::dto::{
     ContactDetailDto, CoreSkillDto, CvResponse, EducationDto, ExperienceDto, HighlightedProjectDto,
 };
+use crate::cv::adapter::incoming::web::text_limits::text_too_long_response;
 use crate::cv::application::ports::outgoing::UpdateCVData;
 use crate::cv::application::use_cases::update_cv::UpdateCVError;
 use crate::shared::api::{ApiResponse, ErrorCode};
@@ -19,10 +20,13 @@ pub struct UpdateCVRequest {
     /// Free-form introduction.
     pub bio: String,
     /// Job title shown under the display name.
+    #[schema(max_length = 100)]
     pub role: String,
     /// Portrait image. Empty when unset.
+    #[schema(max_length = 500)]
     pub photo_url: String,
     /// Name shown on the CV.
+    #[schema(max_length = 100)]
     pub display_name: String,
     /// Headline skills, in display order.
     pub core_skills: Vec<CoreSkillDto>,
@@ -63,7 +67,7 @@ pub struct UpdateCVRequest {
             description = "CV replaced successfully",
             body = inline(SuccessResponse<CvResponse>)
         ),
-        (status = 400, description = "Malformed request body", body = ErrorResponse),
+        (status = 400, description = "Malformed request body, or a field longer than it may be: `INVALID_ROLE`, `INVALID_DISPLAY_NAME` or `INVALID_PHOTO_URL`", body = ErrorResponse),
         (status = 401, description = "Not authenticated", body = ErrorResponse),
         (status = 403, description = "Email not verified", body = ErrorResponse),
         (
@@ -115,6 +119,7 @@ pub async fn update_cv_handler(
         Err(UpdateCVError::CVNotFound) => {
             ApiResponse::not_found(ErrorCode::CvNotFound, "CV not found")
         }
+        Err(UpdateCVError::TextTooLong(e)) => text_too_long_response(e),
         Err(UpdateCVError::RepositoryError(e)) => {
             error!("Repository error updating CV: {}", e);
             ApiResponse::internal_error()
