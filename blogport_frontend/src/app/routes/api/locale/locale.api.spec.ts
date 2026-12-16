@@ -39,13 +39,19 @@ test('writes the cookie, so a shell with no session still remembers', async () =
 
 test('tells the account as well, when there is one', async () => {
 	fetchImpl.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
-	const e = event('en', { user_id: 'u-1' });
+	const e = event('en', { user_id: 'u-1', full_name: 'Jane Doe', bio: 'Rust, mostly.' });
 
 	await POST(e as never);
 
 	expect(fetchImpl.mock.calls[0][1]).toBe('/api/users/me');
 	expect(fetchImpl.mock.calls[0][2]).toMatchObject({ method: 'PUT' });
-	expect(JSON.parse(String(fetchImpl.mock.calls[0][2].body))).toEqual({ locale: 'en' });
+	// `full_name` is a required field of `UpdateUserRequest` — a body of
+	// `{ locale }` alone is refused before the handler runs, which is what this
+	// test used to assert. `bio` stays absent: absent means leave it alone.
+	expect(JSON.parse(String(fetchImpl.mock.calls[0][2].body))).toEqual({
+		full_name: 'Jane Doe',
+		locale: 'en'
+	});
 });
 
 test('an account that refuses the change still leaves the browser switched', async () => {
