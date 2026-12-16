@@ -84,6 +84,25 @@ test('a saved profile is announced', async () => {
 	await expect.element(screen.getByText('Profile saved.')).toBeInTheDocument();
 });
 
+test('a save is reported up, and a refused one is not', async () => {
+	// The console layout holds the same person. Unless it hears about a save,
+	// leaving this screen and coming back shows the old name again.
+	const onsaved = vi.fn();
+	const fetchFn = vi
+		.fn()
+		.mockResolvedValueOnce(Response.json({ error: { code: 'INTERNAL_ERROR' } }, { status: 500 }))
+		.mockResolvedValueOnce(Response.json({ data: { full_name: 'Jane Q. Doe' } }));
+	const screen = render(ProfileForm, props({ fetchFn, onsaved }));
+
+	await screen.getByRole('textbox', { name: 'Full name' }).fill('Jane Q. Doe');
+	await screen.getByRole('button', { name: 'Save' }).click();
+	await expect.element(screen.getByText('Something went wrong on our side.')).toBeInTheDocument();
+	expect(onsaved).not.toHaveBeenCalled();
+
+	await screen.getByRole('button', { name: 'Save' }).click();
+	await vi.waitFor(() => expect(onsaved).toHaveBeenCalledOnce());
+});
+
 test('an empty name is caught on blur, in the spec’s words, and never sent', async () => {
 	const fetchFn = props().fetchFn;
 	const screen = render(ProfileForm, props({ fetchFn }));

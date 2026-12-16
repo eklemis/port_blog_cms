@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { chooseLocale } from '$lib/features/choose-language';
 	import { AccountPage } from '$lib/pages/account';
@@ -9,6 +9,13 @@
 
 	/** `/studio/account` — Console Blueprint §03, J10. */
 	let { data }: PageProps = $props();
+
+	/**
+	 * The console layout holds this same person, and its loader does not re-run
+	 * on a client-side navigation — so without this, leaving the screen and
+	 * coming back showed the name from before the save.
+	 */
+	const onsaved = () => invalidateAll();
 
 	/**
 	 * "Exit completely". The proxy has already cleared the cookies; the
@@ -38,6 +45,7 @@
 		holdings={data.holdings}
 		locale={data.locale}
 		offered={data.offered}
+		{onsaved}
 		{onclosed}
 		{onlanguage}
 	/>

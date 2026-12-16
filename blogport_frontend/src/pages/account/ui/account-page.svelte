@@ -24,6 +24,7 @@
 		locale,
 		offered,
 		fetchFn = undefined,
+		onsaved,
 		onclosed,
 		onlanguage
 	}: {
@@ -32,6 +33,7 @@
 		locale: Locale;
 		offered: readonly Locale[];
 		fetchFn?: typeof globalThis.fetch;
+		onsaved?: () => void;
 		onclosed: () => void;
 		onlanguage: (locale: Locale) => void;
 	} = $props();
@@ -51,6 +53,7 @@
 			email={user.email}
 			profile={{ full_name: user.full_name, bio: user.bio }}
 			{fetchFn}
+			{onsaved}
 		/>
 
 		<div class="flex flex-col gap-4">

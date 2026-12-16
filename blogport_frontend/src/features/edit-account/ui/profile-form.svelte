@@ -25,12 +25,15 @@
 		username,
 		email,
 		profile,
-		fetchFn = undefined
+		fetchFn = undefined,
+		onsaved = () => {}
 	}: {
 		username: string;
 		email: string;
 		profile: Profile;
 		fetchFn?: typeof globalThis.fetch;
+		/** The save landed. Whoever else holds this person should ask again. */
+		onsaved?: () => void;
 	} = $props();
 
 	// Seeds, not bindings — a reloaded page must not throw away typing.
@@ -76,6 +79,7 @@
 
 		saved = result.profile;
 		announced = true;
+		onsaved();
 	}
 </script>
 
@@ -141,8 +145,9 @@
 
 	<InlineAlert message={failure} kind={failureKind} />
 
-	<div class="flex flex-wrap items-center justify-between gap-3 border-t border-arch-line pt-4">
-		<p class="max-w-[300px] text-[11px] text-arch-muted">
+	<div class="flex items-center justify-between gap-3 border-t border-arch-line pt-4">
+		<!-- Speaks of the bio, so it goes where the bio goes. -->
+		<p class="max-w-[300px] text-[11px] text-arch-muted max-md:hidden">
 			Untouched fields are never sent — a name-only edit will not wipe your bio.
 		</p>
 		<Button type="submit" label="Save" loading={saving} />
