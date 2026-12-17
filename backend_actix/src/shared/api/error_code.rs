@@ -183,6 +183,8 @@ error_codes! {
         "The title was empty once trimmed.";
     "Request validation" | TitleTooLong        => "TITLE_TOO_LONG", BAD_REQUEST,
         "The title exceeds the maximum length.";
+    "Request validation" | FieldTooLong        => "FIELD_TOO_LONG", BAD_REQUEST,
+        "A text field is longer than its column accepts. The message names the field and both lengths.";
     "Request validation" | InvalidContent      => "INVALID_CONTENT", BAD_REQUEST,
         "The post body is empty or otherwise unacceptable.";
 

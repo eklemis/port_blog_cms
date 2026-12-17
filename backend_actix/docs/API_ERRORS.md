@@ -113,6 +113,7 @@ one.
 | `INVALID_TITLE` | 400 Bad Request | The title is not acceptable for this resource. |
 | `EMPTY_TITLE` | 400 Bad Request | The title was empty once trimmed. |
 | `TITLE_TOO_LONG` | 400 Bad Request | The title exceeds the maximum length. |
+| `FIELD_TOO_LONG` | 400 Bad Request | A text field is longer than its column accepts. The message names the field and both lengths. |
 | `INVALID_CONTENT` | 400 Bad Request | The post body is empty or otherwise unacceptable. |
 
 ## Uploads
@@ -144,4 +145,4 @@ one.
 
 ---
 
-60 codes in total. This file is generated from `src/shared/api/error_code.rs`; add a variant there and regenerate.
+61 codes in total. This file is generated from `src/shared/api/error_code.rs`; add a variant there and regenerate.

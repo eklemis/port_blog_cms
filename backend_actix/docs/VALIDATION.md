@@ -92,6 +92,41 @@ than quietly publishing a blank page.
 An unfinished draft sitting in its author's own console was never the thing the
 rule protected against.
 
+## CVs
+
+`POST /api/cvs`, `PUT /api/cvs/{cv_id}`, `PATCH /api/cvs/{cv_id}`.
+
+| Field | Rule | Code |
+| --- | --- | --- |
+| `role` | ≤ 100 characters | `FIELD_TOO_LONG` |
+| `display_name` | ≤ 100 characters | `FIELD_TOO_LONG` |
+| `photo_url` | ≤ 500 characters | `FIELD_TOO_LONG` |
+
+These three are the only bounded fields on a CV. **`bio` and `language` have no
+limit** — they are `text` columns — and neither do the collections
+(`core_skills`, `educations`, `experiences`, `highlighted_projects`,
+`contact_info`), which are stored as `jsonb`. A 50 000-character bio is
+accepted.
+
+The limits are the `varchar` widths on `resumes`, so they are measured in
+**characters, not bytes**. A 100-character name in Japanese weighs 300 bytes and
+is accepted; a byte-based check in a client would wrongly refuse it.
+
+The message names the field and both lengths — `role must be at most 100
+characters, got 150` — so a form can point at the offending input. Only the
+first violation is reported, in the order `role`, `display_name`, `photo_url`.
+
+On `PATCH`, only the fields the body actually carries are checked; an omitted
+field keeps a stored value that is within its limit by construction. The check
+runs **before** the CV is fetched, so an over-long field is a `400` whether or
+not the `cv_id` exists.
+
+**Before this was enforced all three endpoints returned `500`.** The write
+reached Postgres, which refused it with `value too long for type character
+varying(100)`, and that surfaced as `INTERNAL_ERROR` with the generic "An
+unexpected error occurred" and no field name. A client handling that case can
+drop it.
+
 ## Uploads
 
 `POST /api/media/upload-url`. **The bytes never pass through the API** — the

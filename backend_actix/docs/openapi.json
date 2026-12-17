@@ -5396,6 +5396,16 @@
               }
             }
           },
+          "400": {
+            "description": "A length-bounded field is longer than its column accepts (`role` and `display_name` at 100 characters, `photo_url` at 500)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not authenticated or not verified",
             "content": {
@@ -5772,7 +5782,7 @@
             }
           },
           "400": {
-            "description": "Malformed request body",
+            "description": "Malformed request body, or a length-bounded field longer than its column accepts (`role` and `display_name` at 100 characters, `photo_url` at 500)",
             "content": {
               "application/json": {
                 "schema": {
@@ -6071,7 +6081,7 @@
             }
           },
           "400": {
-            "description": "Malformed request body",
+            "description": "Malformed request body, or a length-bounded field longer than its column accepts (`role` and `display_name` at 100 characters, `photo_url` at 500)",
             "content": {
               "application/json": {
                 "schema": {
@@ -14100,6 +14110,7 @@
           "INVALID_TITLE",
           "EMPTY_TITLE",
           "TITLE_TOO_LONG",
+          "FIELD_TOO_LONG",
           "INVALID_CONTENT",
           "INVALID_FILE_NAME",
           "INVALID_EXTENSION",
