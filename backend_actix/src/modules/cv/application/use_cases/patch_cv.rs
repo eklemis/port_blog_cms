@@ -2,11 +2,14 @@ use crate::cv::application::ports::outgoing::{
     CVRepository, CVRepositoryError, PatchCVData, UpdateCVData,
 };
 use crate::cv::domain::entities::CVInfo;
+use crate::cv::domain::validation::FieldTooLong;
 use uuid::Uuid;
 
 /// Why a partial update failed.
 #[derive(Debug, Clone)]
 pub enum PatchCVError {
+    /// A length-bounded field was longer than its column allows.
+    TooLong(FieldTooLong),
     /// No CV matched the id.
     CVNotFound,
     /// The store could not be reached, or the write failed.
@@ -50,6 +53,11 @@ where
         cv_id: Uuid,
         data: PatchCVData,
     ) -> Result<CVInfo, PatchCVError> {
+        // 0️⃣ Only the fields this patch supplies need checking — an omitted
+        // one keeps a stored value already within its column's limit. Running
+        // it before the fetch keeps a malformed body a 400 here too.
+        data.check_lengths().map_err(PatchCVError::TooLong)?;
+
         // 1️⃣ Fetch CV by ID
         let cv = self
             .repository
@@ -466,5 +474,188 @@ mod patch_tests {
             .expect("the patch applies");
 
         assert_eq!(updated.language, "en");
+    }
+
+    // ========================================================================
+    // Length validation
+    // ========================================================================
+
+    /// A repository that fails the test if it is touched. A patch is checked
+    /// before the fetch, so nothing here should be reached.
+    #[derive(Default)]
+    struct RefusingRepository;
+
+    #[async_trait]
+    impl CVRepository for RefusingRepository {
+        async fn fetch_cv_by_user_id(
+            &self,
+            _user_id: Uuid,
+        ) -> Result<Vec<CVInfo>, CVRepositoryError> {
+            unreachable!("validation should have rejected the patch before any read")
+        }
+
+        async fn fetch_cv_by_id(&self, _cv_id: Uuid) -> Result<Option<CVInfo>, CVRepositoryError> {
+            unreachable!("validation should have rejected the patch before any read")
+        }
+
+        async fn update_cv(
+            &self,
+            _cv_id: Uuid,
+            _cv_data: UpdateCVData,
+        ) -> Result<CVInfo, CVRepositoryError> {
+            unreachable!("validation should have rejected the patch before the write")
+        }
+
+        async fn create_cv(
+            &self,
+            _user_id: Uuid,
+            _cv_data: CreateCVData,
+        ) -> Result<CVInfo, CVRepositoryError> {
+            unreachable!("create is not used in PatchCV tests")
+        }
+    }
+
+    fn empty_patch() -> PatchCVData {
+        PatchCVData {
+            bio: None,
+            role: None,
+            photo_url: None,
+            display_name: None,
+            core_skills: None,
+            educations: None,
+            experiences: None,
+            highlighted_projects: None,
+            language: None,
+            contact_info: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn an_over_long_role_in_a_patch_is_rejected() {
+        let err = PatchCVUseCase::new(RefusingRepository)
+            .execute(
+                Uuid::new_v4(),
+                Uuid::new_v4(),
+                PatchCVData {
+                    role: Some("a".repeat(101)),
+                    ..empty_patch()
+                },
+            )
+            .await
+            .expect_err("a 101-character role must be refused");
+
+        let PatchCVError::TooLong(detail) = err else {
+            panic!("expected TooLong, got {err:?}")
+        };
+        assert_eq!(detail.field, "role");
+        assert_eq!(detail.actual, 101);
+    }
+
+    #[tokio::test]
+    async fn an_over_long_display_name_in_a_patch_is_rejected() {
+        let err = PatchCVUseCase::new(RefusingRepository)
+            .execute(
+                Uuid::new_v4(),
+                Uuid::new_v4(),
+                PatchCVData {
+                    display_name: Some("a".repeat(101)),
+                    ..empty_patch()
+                },
+            )
+            .await
+            .expect_err("a 101-character display_name must be refused");
+
+        let PatchCVError::TooLong(detail) = err else {
+            panic!("expected TooLong, got {err:?}")
+        };
+        assert_eq!(detail.field, "display_name");
+    }
+
+    /// Only the fields the patch carries are checked. A patch that omits
+    /// `role` must not be judged on the stored one — and must not be refused
+    /// for a field the caller never sent.
+    #[tokio::test]
+    async fn a_patch_that_omits_a_field_is_not_judged_on_it() {
+        let cv_id = Uuid::new_v4();
+        let user_id = Uuid::new_v4();
+
+        let mock_repo = MockCVRepository {
+            existing_cvs: vec![CVInfo {
+                updated_at: chrono::Utc::now(),
+                language: "en".to_string(),
+                id: cv_id,
+                user_id,
+                display_name: "Jane".to_string(),
+                role: "Engineer".to_string(),
+                bio: "Old bio".to_string(),
+                photo_url: "https://example.com/p.jpg".to_string(),
+                core_skills: vec![],
+                educations: vec![],
+                experiences: vec![],
+                highlighted_projects: vec![],
+                contact_info: vec![],
+            }],
+            should_fail_update: false,
+        };
+
+        // A long bio is legal — `bio` is a `text` column. The patch names no
+        // bounded field at all, so validation has nothing to say about it.
+        let patched = PatchCVUseCase::new(mock_repo)
+            .execute(
+                user_id,
+                cv_id,
+                PatchCVData {
+                    bio: Some("a".repeat(10_000)),
+                    ..empty_patch()
+                },
+            )
+            .await
+            .expect("a bio-only patch is valid");
+
+        assert_eq!(patched.bio.chars().count(), 10_000);
+        assert_eq!(patched.role, "Engineer");
+    }
+
+    /// 100 characters is 100 characters whatever they weigh, so a patch
+    /// setting a multi-byte display name of exactly the limit goes through.
+    #[tokio::test]
+    async fn a_patch_with_multi_byte_characters_at_the_limit_is_accepted() {
+        let cv_id = Uuid::new_v4();
+        let user_id = Uuid::new_v4();
+        let name = "é".repeat(100);
+        assert_eq!(name.len(), 200, "precondition: 2 bytes per character");
+
+        let mock_repo = MockCVRepository {
+            existing_cvs: vec![CVInfo {
+                updated_at: chrono::Utc::now(),
+                language: "id".to_string(),
+                id: cv_id,
+                user_id,
+                display_name: "Jane".to_string(),
+                role: "Engineer".to_string(),
+                bio: String::new(),
+                photo_url: String::new(),
+                core_skills: vec![],
+                educations: vec![],
+                experiences: vec![],
+                highlighted_projects: vec![],
+                contact_info: vec![],
+            }],
+            should_fail_update: false,
+        };
+
+        let patched = PatchCVUseCase::new(mock_repo)
+            .execute(
+                user_id,
+                cv_id,
+                PatchCVData {
+                    display_name: Some(name.clone()),
+                    ..empty_patch()
+                },
+            )
+            .await
+            .expect("100 multi-byte characters fit in varchar(100)");
+
+        assert_eq!(patched.display_name, name);
     }
 }

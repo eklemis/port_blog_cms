@@ -75,7 +75,11 @@ pub struct PatchCVRequest {
             description = "CV updated successfully",
             body = inline(SuccessResponse<CvResponse>)
         ),
-        (status = 400, description = "Malformed request body", body = ErrorResponse),
+        (
+            status = 400,
+            description = "Malformed request body, or a length-bounded field longer than its column accepts (`role` and `display_name` at 100 characters, `photo_url` at 500)",
+            body = ErrorResponse
+        ),
         (status = 401, description = "Not authenticated", body = ErrorResponse),
         (status = 403, description = "Email not verified", body = ErrorResponse),
         (
@@ -134,6 +138,9 @@ pub async fn patch_cv_handler(
         .await
     {
         Ok(cv) => ApiResponse::success(CvResponse::from(cv)),
+        Err(PatchCVError::TooLong(e)) => {
+            ApiResponse::bad_request(ErrorCode::FieldTooLong, &e.to_string())
+        }
         Err(PatchCVError::CVNotFound) => {
             ApiResponse::not_found(ErrorCode::CvNotFound, "CV not found")
         }
@@ -151,6 +158,7 @@ mod tests {
     // The handler no longer references domain entities; only these tests do,
     // to build the CVInfo the mocked use case returns.
     use crate::cv::domain::entities::{CVInfo, ContactDetail, ContactType, Education};
+    use crate::cv::domain::validation::FieldTooLong;
     use crate::tests::support::app_state_builder::TestAppStateBuilder;
     use crate::{
         cv::application::use_cases::patch_cv::IPatchCVUseCase,
@@ -580,5 +588,56 @@ mod tests {
         let resp = test::call_service(&app, req).await;
 
         assert_eq!(resp.status(), 403);
+    }
+
+    /// Same guard as on PUT: a length violation is a 400 naming the field,
+    /// not the 500 Postgres's column error used to produce.
+    #[actix_web::test]
+    async fn test_patch_cv_handler_field_too_long_is_a_400() {
+        let user_id = Uuid::new_v4();
+        let cv_id = Uuid::new_v4();
+
+        let patch_uc = MockPatchCvUseCase::new();
+        patch_uc
+            .set_error(PatchCVError::TooLong(FieldTooLong {
+                field: "photo_url",
+                max: 500,
+                actual: 612,
+            }))
+            .await;
+
+        let app_state = TestAppStateBuilder::default()
+            .with_patch_cv(patch_uc)
+            .build();
+
+        let jwt_service = create_test_jwt_service();
+        let token = jwt_service.generate_access_token(user_id, true).unwrap();
+        let token_provider: Arc<dyn TokenProvider + Send + Sync> = Arc::new(jwt_service.clone());
+
+        let app = test::init_service(
+            App::new()
+                .app_data(app_state)
+                .app_data(web::Data::new(token_provider))
+                .service(patch_cv_handler),
+        )
+        .await;
+
+        let req = test::TestRequest::patch()
+            .uri(&format!("/api/cvs/{}", cv_id))
+            .insert_header(("Authorization", format!("Bearer {}", token)))
+            .set_json(serde_json::json!({ "photo_url": "https://example.com/x.jpg" }))
+            .to_request();
+
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), 400);
+
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        assert_eq!(body["success"], false);
+        assert_eq!(body["error"]["code"], "FIELD_TOO_LONG");
+        assert_eq!(
+            body["error"]["message"],
+            "photo_url must be at most 500 characters, got 612"
+        );
+        assert!(body.get("data").is_none());
     }
 }

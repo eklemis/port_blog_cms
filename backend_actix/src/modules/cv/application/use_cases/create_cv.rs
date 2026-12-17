@@ -1,5 +1,6 @@
 use crate::cv::application::ports::outgoing::{CVRepository, CVRepositoryError, CreateCVData};
 use crate::cv::domain::entities::CVInfo;
+use crate::cv::domain::validation::FieldTooLong;
 use async_trait::async_trait;
 use std::fmt;
 use uuid::Uuid;
@@ -7,6 +8,8 @@ use uuid::Uuid;
 /// Why creating a CV failed.
 #[derive(Debug, Clone)]
 pub enum CreateCVError {
+    /// A length-bounded field was longer than its column allows.
+    TooLong(FieldTooLong),
     /// The store could not be reached, or the write failed.
     RepositoryError(String),
 }
@@ -14,6 +17,7 @@ pub enum CreateCVError {
 impl fmt::Display for CreateCVError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            CreateCVError::TooLong(e) => write!(f, "{}", e),
             CreateCVError::RepositoryError(msg) => {
                 write!(f, "repository error: {}", msg)
             }
@@ -52,6 +56,10 @@ where
     R: CVRepository + Sync + Send,
 {
     async fn execute(&self, user_id: Uuid, cv_data: CreateCVData) -> Result<CVInfo, CreateCVError> {
+        // Before the repository, so an over-long field is a 400 the caller can
+        // act on rather than a constraint violation surfacing as a 500.
+        cv_data.check_lengths().map_err(CreateCVError::TooLong)?;
+
         self.cv_repository
             .create_cv(user_id, cv_data)
             .await
@@ -288,7 +296,10 @@ mod tests {
 
         let result = use_case.execute(user_id, cv_data).await;
 
-        let CreateCVError::RepositoryError(msg) = result.expect_err("Expected error, got Ok");
+        let CreateCVError::RepositoryError(msg) = result.expect_err("Expected error, got Ok")
+        else {
+            panic!("expected a repository error")
+        };
 
         assert_eq!(msg, "DB insert failed");
     }
@@ -303,7 +314,10 @@ mod tests {
 
         let result = use_case.execute(user_id, cv_data).await;
 
-        let CreateCVError::RepositoryError(msg) = result.expect_err("Expected error, got Ok");
+        let CreateCVError::RepositoryError(msg) = result.expect_err("Expected error, got Ok")
+        else {
+            panic!("expected a repository error")
+        };
 
         assert_eq!(msg, "Unknown repo error");
     }
@@ -320,7 +334,10 @@ mod tests {
 
         let result = use_case.execute(user_id, cv_data).await;
 
-        let CreateCVError::RepositoryError(msg) = result.expect_err("Expected error, got Ok");
+        let CreateCVError::RepositoryError(msg) = result.expect_err("Expected error, got Ok")
+        else {
+            panic!("expected a repository error")
+        };
 
         assert_eq!(msg, "Connection timeout");
     }
@@ -501,5 +518,180 @@ mod tests {
         assert_eq!(cv1.user_id, user_id1);
         assert_eq!(cv2.user_id, user_id2);
         assert_ne!(cv1.user_id, cv2.user_id);
+    }
+
+    // ========================================================================
+    // Length validation
+    //
+    // `resumes` bounds `role` and `display_name` at varchar(100) and
+    // `photo_url` at varchar(500). Before these checks existed, an over-long
+    // value reached Postgres, which refused it with `value too long for type
+    // character varying(100)` — logged as a repository error and returned to
+    // the caller as a 500 naming no field at all.
+    // ========================================================================
+
+    /// A repository that fails the test if it is written to. The point of
+    /// validating in the use case is that the write never happens, so the
+    /// strongest assertion available is that this is never reached.
+    struct RefusingRepository;
+
+    #[async_trait]
+    impl CVRepository for RefusingRepository {
+        async fn fetch_cv_by_user_id(
+            &self,
+            _user_id: Uuid,
+        ) -> Result<Vec<CVInfo>, CVRepositoryError> {
+            Ok(vec![])
+        }
+
+        async fn fetch_cv_by_id(&self, _cv_id: Uuid) -> Result<Option<CVInfo>, CVRepositoryError> {
+            Ok(None)
+        }
+
+        async fn create_cv(
+            &self,
+            _user_id: Uuid,
+            _cv_data: CreateCVData,
+        ) -> Result<CVInfo, CVRepositoryError> {
+            unreachable!("validation should have rejected the CV before the repository")
+        }
+
+        async fn update_cv(
+            &self,
+            _user_id: Uuid,
+            _cv_data: UpdateCVData,
+        ) -> Result<CVInfo, CVRepositoryError> {
+            unreachable!("validation should have rejected the CV before the repository")
+        }
+    }
+
+    #[tokio::test]
+    async fn an_over_long_role_is_rejected_without_touching_the_repository() {
+        let use_case = CreateCVUseCase::new(RefusingRepository);
+
+        let cv_data = CreateCVData {
+            role: "a".repeat(101),
+            ..create_valid_cv_data()
+        };
+
+        let err = use_case
+            .execute(Uuid::new_v4(), cv_data)
+            .await
+            .expect_err("a 101-character role must be refused");
+
+        let CreateCVError::TooLong(detail) = err else {
+            panic!("expected TooLong, got {err:?}")
+        };
+        assert_eq!(detail.field, "role");
+        assert_eq!(detail.max, 100);
+        assert_eq!(detail.actual, 101);
+    }
+
+    #[tokio::test]
+    async fn an_over_long_display_name_is_rejected() {
+        let use_case = CreateCVUseCase::new(RefusingRepository);
+
+        let cv_data = CreateCVData {
+            display_name: "a".repeat(101),
+            ..create_valid_cv_data()
+        };
+
+        let err = use_case
+            .execute(Uuid::new_v4(), cv_data)
+            .await
+            .expect_err("a 101-character display_name must be refused");
+
+        let CreateCVError::TooLong(detail) = err else {
+            panic!("expected TooLong, got {err:?}")
+        };
+        assert_eq!(detail.field, "display_name");
+    }
+
+    #[tokio::test]
+    async fn an_over_long_photo_url_is_rejected() {
+        let use_case = CreateCVUseCase::new(RefusingRepository);
+
+        let cv_data = CreateCVData {
+            photo_url: format!("https://example.com/{}.jpg", "a".repeat(500)),
+            ..create_valid_cv_data()
+        };
+
+        let err = use_case
+            .execute(Uuid::new_v4(), cv_data)
+            .await
+            .expect_err("a photo_url over 500 characters must be refused");
+
+        let CreateCVError::TooLong(detail) = err else {
+            panic!("expected TooLong, got {err:?}")
+        };
+        assert_eq!(detail.field, "photo_url");
+        assert_eq!(detail.max, 500);
+    }
+
+    /// The boundary belongs to the column, so a value of exactly the limit has
+    /// to go through. A check that rejected it would refuse input Postgres
+    /// stores without complaint.
+    #[tokio::test]
+    async fn fields_of_exactly_the_limit_are_stored() {
+        let use_case = create_use_case();
+
+        let cv_data = CreateCVData {
+            role: "a".repeat(100),
+            display_name: "b".repeat(100),
+            photo_url: "c".repeat(500),
+            ..create_valid_cv_data()
+        };
+
+        let created = use_case
+            .execute(Uuid::new_v4(), cv_data)
+            .await
+            .expect("exactly-at-the-limit fields are valid");
+
+        assert_eq!(created.role.chars().count(), 100);
+        assert_eq!(created.display_name.chars().count(), 100);
+        assert_eq!(created.photo_url.chars().count(), 500);
+    }
+
+    /// `bio` is a `text` column with no bound, and the long-bio test above
+    /// already relies on that. Validation must not have quietly capped it.
+    #[tokio::test]
+    async fn bio_remains_unbounded() {
+        let use_case = create_use_case();
+
+        let cv_data = CreateCVData {
+            bio: "a".repeat(50_000),
+            ..create_valid_cv_data()
+        };
+
+        let created = use_case
+            .execute(Uuid::new_v4(), cv_data)
+            .await
+            .expect("bio has no length limit");
+
+        assert_eq!(created.bio.chars().count(), 50_000);
+    }
+
+    /// Postgres counts `varchar(100)` in characters. A byte-length check would
+    /// refuse this — 100 characters, 300 bytes — even though the column holds
+    /// it, which would break exactly the non-English CVs this product exists
+    /// to support.
+    #[tokio::test]
+    async fn a_hundred_multi_byte_characters_are_accepted() {
+        let use_case = create_use_case();
+
+        let name = "本".repeat(100);
+        assert_eq!(name.len(), 300, "precondition: 3 bytes per character");
+
+        let cv_data = CreateCVData {
+            display_name: name.clone(),
+            ..create_valid_cv_data()
+        };
+
+        let created = use_case
+            .execute(Uuid::new_v4(), cv_data)
+            .await
+            .expect("100 characters is 100 characters whatever they weigh");
+
+        assert_eq!(created.display_name, name);
     }
 }

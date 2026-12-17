@@ -1,11 +1,14 @@
 use crate::cv::application::ports::outgoing::{CVRepository, CVRepositoryError, UpdateCVData};
 use crate::cv::domain::entities::CVInfo;
+use crate::cv::domain::validation::FieldTooLong;
 use async_trait::async_trait;
 use uuid::Uuid;
 
 /// Why a full replacement failed.
 #[derive(Debug, Clone)]
 pub enum UpdateCVError {
+    /// A length-bounded field was longer than its column allows.
+    TooLong(FieldTooLong),
     /// No CV matched the id.
     CVNotFound,
     /// The store could not be reached, or the write failed.
@@ -50,6 +53,11 @@ where
         cv_id: Uuid,
         cv_data: UpdateCVData,
     ) -> Result<CVInfo, UpdateCVError> {
+        // 0️⃣ Reject an over-long field before anything else, so a malformed
+        // body answers the same way whether or not the id exists — and so the
+        // write never reaches Postgres to be refused by the column.
+        cv_data.check_lengths().map_err(UpdateCVError::TooLong)?;
+
         // 1️⃣ Fetch CV by ID
         let cv = self
             .repository
@@ -145,7 +153,10 @@ mod tests {
                     .unwrap_or_else(|| existing.language.clone()),
                 id: existing.id,
                 user_id: existing.user_id,
-                display_name: existing.display_name,
+                // As `cv_repo_postgres::update_cv` does: a full replacement
+                // writes the supplied display name. The mock used to keep the
+                // stored one, which made any assertion about it vacuous.
+                display_name: cv_data.display_name,
                 role: cv_data.role,
                 bio: cv_data.bio,
                 photo_url: cv_data.photo_url,
@@ -318,5 +329,142 @@ mod tests {
             }
             other => panic!("Expected RepositoryError, got {:?}", other),
         }
+    }
+
+    // ========================================================================
+    // Length validation
+    // ========================================================================
+
+    /// A repository that fails the test if it is read from or written to.
+    /// Validation runs before the fetch, so neither should be reached.
+    #[derive(Default)]
+    struct RefusingRepository;
+
+    #[async_trait]
+    impl CVRepository for RefusingRepository {
+        async fn fetch_cv_by_user_id(
+            &self,
+            _user_id: Uuid,
+        ) -> Result<Vec<CVInfo>, CVRepositoryError> {
+            unreachable!("validation should have rejected the body before any read")
+        }
+
+        async fn fetch_cv_by_id(&self, _cv_id: Uuid) -> Result<Option<CVInfo>, CVRepositoryError> {
+            unreachable!("validation should have rejected the body before any read")
+        }
+
+        async fn update_cv(
+            &self,
+            _cv_id: Uuid,
+            _cv_data: UpdateCVData,
+        ) -> Result<CVInfo, CVRepositoryError> {
+            unreachable!("validation should have rejected the body before the write")
+        }
+
+        async fn create_cv(
+            &self,
+            _user_id: Uuid,
+            _cv_data: CreateCVData,
+        ) -> Result<CVInfo, CVRepositoryError> {
+            unreachable!("create is not used in UpdateCV tests")
+        }
+    }
+
+    fn valid_update_data() -> UpdateCVData {
+        UpdateCVData {
+            language: Some("en".to_string()),
+            bio: "A bio".to_string(),
+            role: "Engineer".to_string(),
+            display_name: "Jane Doe".to_string(),
+            photo_url: "https://example.com/p.jpg".to_string(),
+            core_skills: vec![],
+            educations: vec![],
+            experiences: vec![],
+            highlighted_projects: vec![],
+            contact_info: vec![],
+        }
+    }
+
+    /// Checked before the CV is even fetched, so a malformed body answers the
+    /// same way whether or not the id exists. Previously this reached Postgres
+    /// and came back as a 500.
+    #[tokio::test]
+    async fn an_over_long_role_is_rejected_before_the_cv_is_read() {
+        let use_case = UpdateCVUseCase::new(RefusingRepository);
+
+        let data = UpdateCVData {
+            role: "a".repeat(101),
+            ..valid_update_data()
+        };
+
+        let err = use_case
+            .execute(Uuid::new_v4(), Uuid::new_v4(), data)
+            .await
+            .expect_err("a 101-character role must be refused");
+
+        let UpdateCVError::TooLong(detail) = err else {
+            panic!("expected TooLong, got {err:?}")
+        };
+        assert_eq!(detail.field, "role");
+    }
+
+    #[tokio::test]
+    async fn an_over_long_photo_url_is_rejected_before_the_cv_is_read() {
+        let use_case = UpdateCVUseCase::new(RefusingRepository);
+
+        let data = UpdateCVData {
+            photo_url: "a".repeat(501),
+            ..valid_update_data()
+        };
+
+        let err = use_case
+            .execute(Uuid::new_v4(), Uuid::new_v4(), data)
+            .await
+            .expect_err("a 501-character photo_url must be refused");
+
+        let UpdateCVError::TooLong(detail) = err else {
+            panic!("expected TooLong, got {err:?}")
+        };
+        assert_eq!(detail.field, "photo_url");
+        assert_eq!(detail.max, 500);
+    }
+
+    /// Validation must not have swallowed the ownership rule: a valid body
+    /// against somebody else's CV is still a 404, not a 400.
+    #[tokio::test]
+    async fn a_valid_body_still_goes_through_to_the_ownership_check() {
+        let cv_id = Uuid::new_v4();
+        let owner = Uuid::new_v4();
+        let stranger = Uuid::new_v4();
+
+        let mock_repo = MockCVRepository {
+            existing_cvs: vec![CVInfo {
+                updated_at: chrono::Utc::now(),
+                language: "en".to_string(),
+                id: cv_id,
+                user_id: owner,
+                display_name: "Owner".to_string(),
+                role: "Engineer".to_string(),
+                bio: String::new(),
+                photo_url: String::new(),
+                core_skills: vec![],
+                educations: vec![],
+                experiences: vec![],
+                highlighted_projects: vec![],
+                contact_info: vec![],
+            }],
+            should_fail_update: false,
+            should_fail_create: false,
+        };
+
+        let err = UpdateCVUseCase::new(mock_repo)
+            .execute(stranger, cv_id, valid_update_data())
+            .await
+            .expect_err("a stranger may not replace this CV");
+
+        assert!(
+            matches!(err, UpdateCVError::CVNotFound),
+            "expected CVNotFound, got {err:?}"
+        );
     }
 }

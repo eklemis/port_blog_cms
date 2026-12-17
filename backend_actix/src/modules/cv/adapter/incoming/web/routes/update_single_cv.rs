@@ -63,7 +63,11 @@ pub struct UpdateCVRequest {
             description = "CV replaced successfully",
             body = inline(SuccessResponse<CvResponse>)
         ),
-        (status = 400, description = "Malformed request body", body = ErrorResponse),
+        (
+            status = 400,
+            description = "Malformed request body, or a length-bounded field longer than its column accepts (`role` and `display_name` at 100 characters, `photo_url` at 500)",
+            body = ErrorResponse
+        ),
         (status = 401, description = "Not authenticated", body = ErrorResponse),
         (status = 403, description = "Email not verified", body = ErrorResponse),
         (
@@ -112,6 +116,9 @@ pub async fn update_cv_handler(
         .await
     {
         Ok(updated) => ApiResponse::success(CvResponse::from(updated)),
+        Err(UpdateCVError::TooLong(e)) => {
+            ApiResponse::bad_request(ErrorCode::FieldTooLong, &e.to_string())
+        }
         Err(UpdateCVError::CVNotFound) => {
             ApiResponse::not_found(ErrorCode::CvNotFound, "CV not found")
         }
@@ -124,6 +131,7 @@ pub async fn update_cv_handler(
 
 #[cfg(test)]
 mod tests {
+    use crate::cv::domain::validation::FieldTooLong;
     use crate::{
         auth::application::ports::outgoing::token_provider::TokenProvider,
         cv::{
@@ -623,5 +631,58 @@ mod tests {
         let resp = test::call_service(&app, req).await;
 
         assert_eq!(resp.status(), 403);
+    }
+
+    /// The bug this guards: an over-long field used to reach Postgres, whose
+    /// `value too long for type character varying(100)` came back as a 500
+    /// with the generic "An unexpected error occurred" and no field name. A
+    /// client could not tell a bad field from a broken server.
+    #[actix_web::test]
+    async fn test_update_cv_handler_field_too_long_is_a_400() {
+        let user_id = Uuid::new_v4();
+        let cv_id = Uuid::new_v4();
+
+        let update_uc = Arc::new(MockUpdateCVUseCase::new());
+        update_uc
+            .set_error(UpdateCVError::TooLong(FieldTooLong {
+                field: "role",
+                max: 100,
+                actual: 150,
+            }))
+            .await;
+
+        let app_state = TestAppStateBuilder::default()
+            .with_update_cv(update_uc.clone())
+            .build();
+
+        let jwt_service = create_test_jwt_service();
+        let token_provider: Arc<dyn TokenProvider + Send + Sync> = Arc::new(jwt_service.clone());
+        let token = jwt_service.generate_access_token(user_id, true).unwrap();
+
+        let app = test::init_service(
+            App::new()
+                .app_data(app_state)
+                .app_data(web::Data::new(token_provider))
+                .service(update_cv_handler),
+        )
+        .await;
+
+        let req = test::TestRequest::put()
+            .uri(&format!("/api/cvs/{}", cv_id))
+            .insert_header(("Authorization", format!("Bearer {}", token)))
+            .set_json(base_update_request())
+            .to_request();
+
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), 400);
+
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        assert_eq!(body["success"], false);
+        assert_eq!(body["error"]["code"], "FIELD_TOO_LONG");
+        // The message has to name the field, or the client is back to guessing.
+        assert_eq!(
+            body["error"]["message"],
+            "role must be at most 100 characters, got 150"
+        );
     }
 }

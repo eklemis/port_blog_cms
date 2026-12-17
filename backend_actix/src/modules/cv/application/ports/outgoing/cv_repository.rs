@@ -4,6 +4,10 @@
 use crate::cv::domain::entities::{
     CVInfo, ContactDetail, CoreSkill, Education, Experience, HighlightedProject,
 };
+use crate::cv::domain::validation::{
+    check_cv_lengths, check_length, FieldTooLong, MAX_DISPLAY_NAME_CHARS, MAX_PHOTO_URL_CHARS,
+    MAX_ROLE_CHARS,
+};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -76,6 +80,22 @@ pub struct CreateCVData {
     pub contact_info: Vec<ContactDetail>,
 }
 
+impl CreateCVData {
+    /// Checks the fields whose columns are length-bounded.
+    ///
+    /// Called by the use cases before the repository, so an over-long `role`,
+    /// `display_name` or `photo_url` is a `400` naming the field rather than
+    /// the `value too long for type character varying(100)` that Postgres
+    /// raises, which reached the caller as a `500` and named nothing.
+    ///
+    /// [`UpdateCVData`] is this same type, so a full replacement is checked by
+    /// the same method. A `PATCH` is checked after its merge, on the
+    /// [`UpdateCVData`] that merge produces.
+    pub fn check_lengths(&self) -> Result<(), FieldTooLong> {
+        check_cv_lengths(&self.role, &self.display_name, &self.photo_url)
+    }
+}
+
 // Separate struct for updating CV
 /// A full replacement carries the same fields as a creation, so the two share
 /// one type. Contrast [`PatchCVData`], which is partial.
@@ -110,4 +130,26 @@ pub struct PatchCVData {
     pub language: Option<String>,
     /// Replaces the whole list when present.
     pub contact_info: Option<Vec<ContactDetail>>,
+}
+
+impl PatchCVData {
+    /// Checks the length-bounded fields the patch actually supplies.
+    ///
+    /// Only the `Some` ones: an omitted field keeps the stored value, and a
+    /// stored value is within its column's limit by construction. Running
+    /// this before the CV is fetched keeps a malformed body a `400` on
+    /// `PATCH` just as it is on `POST` and `PUT`, rather than a `404` when the
+    /// id happens to be wrong as well.
+    pub fn check_lengths(&self) -> Result<(), FieldTooLong> {
+        if let Some(role) = &self.role {
+            check_length("role", role, MAX_ROLE_CHARS)?;
+        }
+        if let Some(display_name) = &self.display_name {
+            check_length("display_name", display_name, MAX_DISPLAY_NAME_CHARS)?;
+        }
+        if let Some(photo_url) = &self.photo_url {
+            check_length("photo_url", photo_url, MAX_PHOTO_URL_CHARS)?;
+        }
+        Ok(())
+    }
 }

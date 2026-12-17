@@ -5,7 +5,7 @@ use crate::cv::adapter::incoming::web::dto::{
 };
 use crate::cv::application::ports::outgoing::CreateCVData;
 use crate::cv::application::use_cases::create_cv::CreateCVError;
-use crate::shared::api::ApiResponse;
+use crate::shared::api::{ApiResponse, ErrorCode};
 use crate::AppState;
 use actix_web::{post, web, Responder};
 use serde::{Deserialize, Serialize};
@@ -83,6 +83,11 @@ pub struct CreateCVRequest {
             })
         ),
         (
+            status = 400,
+            description = "A length-bounded field is longer than its column accepts (`role` and `display_name` at 100 characters, `photo_url` at 500)",
+            body = ErrorResponse
+        ),
+        (
             status = 401,
             description = "Not authenticated or not verified",
             body = ErrorResponse
@@ -125,6 +130,10 @@ pub async fn create_cv_handler(
     match data.create_cv_use_case.execute(user.user_id, cv_data).await {
         Ok(created) => ApiResponse::created(CvResponse::from(created)),
 
+        Err(CreateCVError::TooLong(e)) => {
+            ApiResponse::bad_request(ErrorCode::FieldTooLong, &e.to_string())
+        }
+
         Err(CreateCVError::RepositoryError(e)) => {
             error!("Repository error creating CV: {}", e);
             ApiResponse::internal_error()
@@ -143,6 +152,7 @@ mod tests {
     // Only the tests build wire-side contact values, so this import lives here
     // rather than at file scope.
     use crate::cv::adapter::incoming::web::dto::ContactTypeDto;
+    use crate::cv::domain::validation::FieldTooLong;
     use crate::tests::support::app_state_builder::TestAppStateBuilder;
     use actix_web::{http::StatusCode, test, web, App};
     use async_trait::async_trait;
@@ -422,5 +432,50 @@ mod tests {
 
         let resp = test::call_service(&app, req).await;
         assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    }
+
+    /// Same guard as on PUT and PATCH: a length violation is a 400 naming the
+    /// field, not the 500 Postgres's column error used to produce.
+    #[actix_web::test]
+    async fn test_create_cv_field_too_long_is_a_400() {
+        let user_id = Uuid::new_v4();
+
+        let app_state = TestAppStateBuilder::default()
+            .with_create_cv(MockCreateCVUseCase::error(CreateCVError::TooLong(
+                FieldTooLong {
+                    field: "display_name",
+                    max: 100,
+                    actual: 240,
+                },
+            )))
+            .build();
+
+        let jwt_service = jwt_service();
+        let token_provider: Arc<dyn TokenProvider + Send + Sync> = Arc::new(jwt_service);
+
+        let app = test::init_service(
+            App::new()
+                .app_data(app_state)
+                .app_data(web::Data::new(token_provider))
+                .service(create_cv_handler),
+        )
+        .await;
+
+        let req = test::TestRequest::post()
+            .uri("/api/cvs")
+            .insert_header(("Authorization", format!("Bearer {}", token(user_id, true))))
+            .set_json(base_create_request())
+            .to_request();
+
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+
+        let body: Value = test::read_body_json(resp).await;
+        assert_eq!(body["success"], false);
+        assert_eq!(body["error"]["code"], "FIELD_TOO_LONG");
+        assert_eq!(
+            body["error"]["message"],
+            "display_name must be at most 100 characters, got 240"
+        );
     }
 }
